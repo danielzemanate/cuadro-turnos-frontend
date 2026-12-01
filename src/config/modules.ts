@@ -9,6 +9,7 @@ import {
   Upload,
   Palmtree,
   ClipboardList,
+  Gauge,
 } from "lucide-react";
 import { Module } from "../types/types";
 import ScheduleViewer from "../components/ScheduleViewer/ScheduleViewer";
@@ -20,6 +21,8 @@ import Administration from "../components/Administration/Administration";
 import Appointments from "../components/Appointments/Appointments";
 import FileUpload from "../components/FileUpload/FileUpload";
 import Vacations from "../components/Vacations/Vacations";
+import ScheduleProgress from "../components/ScheduleProgress/ScheduleProgress";
+import { SCHEDULE_PROGRESS_ROLES } from "../utils/permissions";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ScheduleViewerEditable: ComponentType<any> = (props) =>
@@ -131,5 +134,15 @@ export const MODULES: Module[] = [
     path: "/dashboard/gestion-vacaciones",
     bgColor: "#FEF3C7",
     hoverColor: "#D97706",
+  },
+  {
+    id: 11,
+    name: "Avance de cuadros",
+    icon: Gauge,
+    allowedRoles: [...SCHEDULE_PROGRESS_ROLES],
+    component: ScheduleProgress,
+    path: "/dashboard/avance-cuadros",
+    bgColor: "#E0E7FF",
+    hoverColor: "#4F46E5",
   },
 ];
