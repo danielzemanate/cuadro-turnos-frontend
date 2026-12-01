@@ -1,35 +1,45 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
+import { ChevronUp } from "lucide-react";
 
 import { AppState } from "../../redux/reducers/rootReducer";
 import { useAppDispatchThunk } from "../../hooks/storeHooks";
 
-// Actions
 import {
-  fetchReportTypes,
-  fetchReportSubTypes,
-  fetchDownloadReportPatientsRegister,
-  fetchDownloadReportAnualComparative,
-  fetchDownloadReportCostDetail,
-  fetchDownloadReportCostMonth,
-  fetchDownloadReportCostYear,
-  fetchDownloadReportMonthDetails,
+  fetchReportCatalog,
+  setReportSubTypesFromCatalog,
+  fetchReportData,
+  fetchDownloadReportPdf,
 } from "../../redux/actions/reportsActions";
 import { fetchScheduleOptions } from "../../redux/actions/scheduleActions";
+import {
+  setOpenToast,
+  setVariantToast,
+  setMessageToast,
+} from "../../redux/actions/helpersActions";
 
-// Helpers
 import { sortPeriodos, findPeriodo } from "../../helpers/ScheduleHelper";
 
-// Interfaces
 import {
+  IReportCatalogItem,
+  IReportData,
   IReportFiltersData,
   IReportTypes,
   ISubReportTypes,
 } from "../../interfaces/reports";
 import { Periodo } from "../../interfaces/schedule";
 
-// Estilos
+import ReportKpis from "./ReportKpis";
+import ReportSectionTable from "./ReportSectionTable";
+import ReportChart from "./ReportChart";
+
 import {
   Page,
   Wrap,
@@ -41,31 +51,37 @@ import {
   Label,
   Select,
   Button,
+  SecondaryButton,
   Actions,
+  ActionsHint,
   Section,
   SectionTitle,
   Spacer,
+  Hint,
+  PreviewCard,
+  PreviewTitle,
+  PreviewMeta,
+  SectionBlock,
+  SectionHeading,
+  SectionNote,
+  AlertList,
+  MethodologyDetails,
+  EmptyPreview,
+  BackToFiltersButton,
+  BackToFiltersLabel,
 } from "./ReportsStyles";
-
-// Toasts
-import {
-  setOpenToast,
-  setVariantToast,
-  setMessageToast,
-} from "../../redux/actions/helpersActions";
 
 const Reports: React.FC = () => {
   const { t } = useTranslation();
   const dispatchThunk = useAppDispatchThunk();
 
-  // Store
   const { loading } = useSelector((s: AppState) => s.helpers);
   const { reportTypes, subReportTypes } = useSelector(
     (s: AppState) => s.reports,
   );
   const { options } = useSelector((s: AppState) => s.schedule);
 
-  // Local state
+  const [catalog, setCatalog] = useState<IReportCatalogItem[]>([]);
   const [selectedType, setSelectedType] = useState<number | null>(null);
   const [selectedSubType, setSelectedSubType] = useState<number | null>(null);
   const [selectedPeriodo, setSelectedPeriodo] = useState<Periodo | null>(null);
@@ -75,37 +91,55 @@ const Reports: React.FC = () => {
   const [selectedTipoPersonal, setSelectedTipoPersonal] = useState<
     number | null
   >(null);
+  const [preview, setPreview] = useState<IReportData | null>(null);
+  const [previewHighlight, setPreviewHighlight] = useState(false);
+  const [showBackToFilters, setShowBackToFilters] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const filtersRef = useRef<HTMLDivElement>(null);
 
-  // Months del i18n
   const MONTHS = useMemo(
     () => t("scheduleViewer.months", { returnObjects: true }) as string[],
     [t],
   );
 
-  // Periodos ordenados
   const sortedPeriodos = useMemo(() => {
     if (!options?.periodos) return [];
     return sortPeriodos(options.periodos);
   }, [options?.periodos]);
 
-  // Cargar opciones base y tipos de reporte
+  const selectedCatalogItem = useMemo(() => {
+    if (selectedType == null || selectedSubType == null) return null;
+    return (
+      catalog.find(
+        (item) =>
+          item.id_tipo_reporte === selectedType &&
+          item.id_subtipo_reporte === selectedSubType,
+      ) ?? null
+    );
+  }, [catalog, selectedType, selectedSubType]);
+
+  const requiresMonth = selectedCatalogItem?.requiere_mes ?? true;
+  const requiresMunicipio = selectedCatalogItem?.requiere_municipio ?? true;
+  const subtypeUnavailable =
+    selectedCatalogItem != null && !selectedCatalogItem.disponible;
+
   useEffect(() => {
     if (!options) dispatchThunk(fetchScheduleOptions());
-    dispatchThunk(fetchReportTypes());
-  }, [dispatchThunk]);
+    dispatchThunk(fetchReportCatalog()).then((items) => {
+      setCatalog(items ?? []);
+    });
+  }, [dispatchThunk, options]);
 
-  // Cargar subtipos cuando cambia el tipo
   useEffect(() => {
-    if (selectedType != null) {
-      dispatchThunk(fetchReportSubTypes(String(selectedType)));
+    if (selectedType != null && catalog.length) {
+      dispatchThunk(setReportSubTypesFromCatalog(catalog, selectedType));
       setSelectedSubType(null);
+      setPreview(null);
     }
-  }, [dispatchThunk, selectedType]);
+  }, [dispatchThunk, selectedType, catalog]);
 
-  // Inicializar selects por defecto
   useEffect(() => {
     if (!options) return;
-
     setSelectedPeriodo((prev) => prev || sortedPeriodos[0] || null);
     setSelectedMunicipio((prev) => prev ?? options.municipios?.[0]?.id ?? null);
     setSelectedTipoPersonal(
@@ -113,7 +147,11 @@ const Reports: React.FC = () => {
     );
   }, [options, sortedPeriodos]);
 
-  // Handlers
+  const clearPreview = useCallback(() => {
+    setPreview(null);
+    setPreviewHighlight(false);
+  }, []);
+
   const handlePeriodoChange = useCallback(
     (field: "mes" | "anio", value: number) => {
       if (!sortedPeriodos.length) return;
@@ -138,128 +176,163 @@ const Reports: React.FC = () => {
         );
       }
       setSelectedPeriodo(found);
+      clearPreview();
     },
-    [sortedPeriodos, selectedPeriodo],
+    [sortedPeriodos, selectedPeriodo, clearPreview],
   );
 
   const canShowFilters = selectedType != null && selectedSubType != null;
 
-  const handleDownload = () => {
+  const buildFilters = useCallback((): IReportFiltersData | null => {
     if (
       !selectedPeriodo ||
-      selectedMunicipio == null ||
       selectedTipoPersonal == null ||
       selectedType == null ||
       selectedSubType == null
     ) {
+      return null;
+    }
+    if (requiresMunicipio && selectedMunicipio == null) return null;
+
+    const payload: IReportFiltersData = {
+      id_tipo_reporte: selectedType,
+      id_subtipo_reporte: selectedSubType,
+      anio: selectedPeriodo.anio,
+      id_tipo_personal_salud: selectedTipoPersonal,
+    };
+    if (requiresMonth) payload.mes = selectedPeriodo.mes;
+    if (requiresMunicipio && selectedMunicipio != null) {
+      payload.id_municipio = selectedMunicipio;
+    }
+    return payload;
+  }, [
+    selectedPeriodo,
+    selectedTipoPersonal,
+    selectedType,
+    selectedSubType,
+    selectedMunicipio,
+    requiresMonth,
+    requiresMunicipio,
+  ]);
+
+  const showMissingFiltersToast = useCallback(() => {
+    dispatchThunk((dispatch) => {
+      dispatch(setOpenToast(true));
+      dispatch(setVariantToast("error"));
+      dispatch(setMessageToast(t("alerts.missingFilters") as string));
+    });
+  }, [dispatchThunk, t]);
+
+  const handleConsult = async () => {
+    if (subtypeUnavailable) {
       dispatchThunk((dispatch) => {
         dispatch(setOpenToast(true));
         dispatch(setVariantToast("error"));
         dispatch(
           setMessageToast(
-            t("alerts.missingFilters", {
-              defaultValue: "Por favor completa todos los filtros.",
-            }) as string,
+            selectedCatalogItem?.motivo || (t("reports.unavailable") as string),
           ),
         );
       });
       return;
     }
 
-    const payload: IReportFiltersData = {
-      anio: selectedPeriodo.anio,
-      mes: selectedPeriodo.mes,
-      id_municipio: selectedMunicipio,
-      id_tipo_personal_salud: selectedTipoPersonal,
-    };
+    const payload = buildFilters();
+    if (!payload) {
+      showMissingFiltersToast();
+      return;
+    }
 
-    const selectedTypeObj = (reportTypes ?? []).find(
-      (rt: IReportTypes) => rt.id === selectedType,
-    );
-    const selectedSubTypeObj = (subReportTypes ?? []).find(
-      (st: ISubReportTypes) => st.id === selectedSubType,
-    );
+    const data = await dispatchThunk(fetchReportData(payload));
+    if (!data) return;
 
-    const typeName = selectedTypeObj?.nombre?.toLowerCase() || "";
-    const subTypeName = selectedSubTypeObj?.nombre?.toLowerCase() || "";
+    setPreview(data);
+    setPreviewHighlight(true);
+  };
 
-    const noReportMessage = t("reports.noReportAvailable");
+  useEffect(() => {
+    if (!preview) return;
 
-    const showNoReportToast = () => {
-      dispatchThunk((dispatch) => {
-        dispatch(setOpenToast(true));
-        dispatch(setVariantToast("error"));
-        dispatch(setMessageToast(noReportMessage));
+    let cancelled = false;
+
+    const scrollToPreview = () => {
+      if (cancelled || !previewRef.current) return;
+      previewRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
       });
+      previewRef.current.focus({ preventScroll: true });
     };
 
-    // ===== RUTEO SEGÚN TIPO / SUBTIPO =====
+    // Primer scroll al montar la tarjeta; segundo por si las gráficas estiran el layout.
+    const firstScroll = window.setTimeout(scrollToPreview, 50);
+    const secondScroll = window.setTimeout(scrollToPreview, 400);
+    const highlightTimer = window.setTimeout(
+      () => setPreviewHighlight(false),
+      1800,
+    );
 
-    // 1) COSTOS
-    if (subTypeName === "costos") {
-      if (typeName === "mensual detallado") {
-        dispatchThunk(fetchDownloadReportCostDetail(payload));
-        return;
-      }
-      if (typeName === "mensual comparativo") {
-        dispatchThunk(fetchDownloadReportCostMonth(payload));
-        return;
-      }
-      if (typeName === "anual") {
-        dispatchThunk(fetchDownloadReportCostYear(payload));
-        return;
-      }
+    return () => {
+      cancelled = true;
+      window.clearTimeout(firstScroll);
+      window.clearTimeout(secondScroll);
+      window.clearTimeout(highlightTimer);
+    };
+  }, [preview]);
 
-      showNoReportToast();
+  useEffect(() => {
+    if (!preview) {
+      setShowBackToFilters(false);
       return;
     }
 
-    // 2) PACIENTES ATENDIDOS / SIAU
-    const isPacientesAtendidos = subTypeName === "pacientes atendidos";
-    const isSiau =
-      subTypeName.startsWith("siau") || subTypeName.includes("siau");
+    const updateVisibility = () => {
+      const filtersEl = filtersRef.current;
+      if (!filtersEl) return;
+      const rect = filtersEl.getBoundingClientRect();
+      setShowBackToFilters(rect.bottom < 96);
+    };
 
-    if (isPacientesAtendidos || isSiau) {
-      if (typeName === "mensual detallado") {
-        // Mensual detallado → fetchDownloadReportMonthDetails
-        dispatchThunk(fetchDownloadReportMonthDetails(payload));
-        return;
-      }
-      if (typeName === "mensual comparativo") {
-        // Mensual comparativo → fetchDownloadReportPatientsRegister
-        dispatchThunk(fetchDownloadReportPatientsRegister(payload));
-        return;
-      }
-      if (typeName === "anual") {
-        // Anual → fetchDownloadReportAnualComparative
-        dispatchThunk(fetchDownloadReportAnualComparative(payload));
-        return;
-      }
+    updateVisibility();
+    window.addEventListener("scroll", updateVisibility, { passive: true });
+    window.addEventListener("resize", updateVisibility);
+    return () => {
+      window.removeEventListener("scroll", updateVisibility);
+      window.removeEventListener("resize", updateVisibility);
+    };
+  }, [preview]);
 
-      showNoReportToast();
+  const scrollToFilters = useCallback(() => {
+    // Sube al tope para no dejar visible un pedazo de la vista previa.
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const handleDownload = async () => {
+    if (subtypeUnavailable) return;
+    const payload = buildFilters();
+    if (!payload) {
+      showMissingFiltersToast();
       return;
     }
-
-    // 3) Cualquier otro subtipo (Oportunidad, Productividad, etc.)
-    showNoReportToast();
+    await dispatchThunk(fetchDownloadReportPdf(payload));
   };
 
   return (
     <Page>
       <Wrap>
-        <Card>
+        <Card ref={filtersRef}>
           <Title>{t("reports.title")}</Title>
           <Subtitle>{t("reports.subtitle")}</Subtitle>
 
-          {/* Tipo y Subtipo */}
           <Grid $cols={2}>
             <FormGroup>
               <Label>{t("reports.type")}</Label>
               <Select
                 value={selectedType ?? ""}
-                onChange={(e) =>
-                  setSelectedType(Number(e.target.value) || null)
-                }
+                onChange={(e) => {
+                  setSelectedType(Number(e.target.value) || null);
+                  clearPreview();
+                }}
               >
                 <option value="">{t("common.select")}</option>
                 {(reportTypes ?? []).map((rt: IReportTypes) => (
@@ -275,29 +348,38 @@ const Reports: React.FC = () => {
               <Select
                 disabled={selectedType == null}
                 value={selectedSubType ?? ""}
-                onChange={(e) =>
-                  setSelectedSubType(Number(e.target.value) || null)
-                }
+                onChange={(e) => {
+                  setSelectedSubType(Number(e.target.value) || null);
+                  clearPreview();
+                }}
               >
                 <option value="">{t("common.select")}</option>
                 {(subReportTypes ?? []).map((st: ISubReportTypes) => (
-                  <option key={st.id} value={st.id}>
+                  <option
+                    key={st.id}
+                    value={st.id}
+                    disabled={st.disponible === false}
+                  >
                     {st.nombre}
+                    {st.disponible === false
+                      ? ` (${t("reports.unavailableShort")})`
+                      : ""}
                   </option>
                 ))}
               </Select>
+              {subtypeUnavailable && selectedCatalogItem?.motivo ? (
+                <Hint>{selectedCatalogItem.motivo}</Hint>
+              ) : null}
             </FormGroup>
           </Grid>
 
-          {/* Filtros */}
-          {canShowFilters && (
+          {canShowFilters && !subtypeUnavailable && (
             <>
               <Spacer $size="lg" />
 
-              {/* Periodo */}
               <Section>
                 <SectionTitle>{t("common.period")}</SectionTitle>
-                <Grid $cols={2}>
+                <Grid $cols={requiresMonth ? 2 : 1}>
                   <FormGroup>
                     <Label>{t("common.year")}</Label>
                     <Select
@@ -319,51 +401,59 @@ const Reports: React.FC = () => {
                     </Select>
                   </FormGroup>
 
-                  <FormGroup>
-                    <Label>{t("common.month")}</Label>
-                    <Select
-                      value={selectedPeriodo?.mes ?? ""}
-                      onChange={(e) =>
-                        handlePeriodoChange("mes", parseInt(e.target.value, 10))
-                      }
-                    >
-                      {sortedPeriodos.map((p) => (
-                        <option key={`${p.anio}-${p.mes}`} value={p.mes}>
-                          {MONTHS[(p.mes - 1 + 12) % 12]}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormGroup>
+                  {requiresMonth && (
+                    <FormGroup>
+                      <Label>{t("common.month")}</Label>
+                      <Select
+                        value={selectedPeriodo?.mes ?? ""}
+                        onChange={(e) =>
+                          handlePeriodoChange(
+                            "mes",
+                            parseInt(e.target.value, 10),
+                          )
+                        }
+                      >
+                        {sortedPeriodos.map((p) => (
+                          <option key={`${p.anio}-${p.mes}`} value={p.mes}>
+                            {MONTHS[(p.mes - 1 + 12) % 12]}
+                          </option>
+                        ))}
+                      </Select>
+                    </FormGroup>
+                  )}
                 </Grid>
               </Section>
 
               <Spacer $size="md" />
 
-              {/* Ubicación y Personal */}
-              <Grid $cols={2}>
-                <FormGroup>
-                  <Label>{t("common.municipality")}</Label>
-                  <Select
-                    value={selectedMunicipio ?? ""}
-                    onChange={(e) =>
-                      setSelectedMunicipio(parseInt(e.target.value, 10))
-                    }
-                  >
-                    {(options?.municipios || []).map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nombre}
-                      </option>
-                    ))}
-                  </Select>
-                </FormGroup>
+              <Grid $cols={requiresMunicipio ? 2 : 1}>
+                {requiresMunicipio && (
+                  <FormGroup>
+                    <Label>{t("common.municipality")}</Label>
+                    <Select
+                      value={selectedMunicipio ?? ""}
+                      onChange={(e) => {
+                        setSelectedMunicipio(parseInt(e.target.value, 10));
+                        clearPreview();
+                      }}
+                    >
+                      {(options?.municipios || []).map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.nombre}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormGroup>
+                )}
 
                 <FormGroup>
                   <Label>{t("scheduleViewer.healthPersonnelType")}</Label>
                   <Select
                     value={selectedTipoPersonal ?? ""}
-                    onChange={(e) =>
-                      setSelectedTipoPersonal(parseInt(e.target.value, 10))
-                    }
+                    onChange={(e) => {
+                      setSelectedTipoPersonal(parseInt(e.target.value, 10));
+                      clearPreview();
+                    }}
                   >
                     {(options?.tipos_personal_salud || []).map((tp) => (
                       <option key={tp.id} value={tp.id}>
@@ -375,14 +465,105 @@ const Reports: React.FC = () => {
               </Grid>
 
               <Actions>
-                <Button onClick={handleDownload} disabled={loading}>
-                  {t("common.download")}
+                <ActionsHint>{t("reports.actionsHint")}</ActionsHint>
+                <SecondaryButton
+                  type="button"
+                  onClick={handleConsult}
+                  disabled={loading}
+                >
+                  {t("reports.consult")}
+                </SecondaryButton>
+                <Button
+                  type="button"
+                  onClick={handleDownload}
+                  disabled={loading}
+                >
+                  {t("reports.downloadPdf")}
                 </Button>
               </Actions>
             </>
           )}
         </Card>
+
+        {preview && (
+          <PreviewCard
+            ref={previewRef}
+            tabIndex={-1}
+            $highlight={previewHighlight}
+            aria-live="polite"
+          >
+            <PreviewTitle>{preview.titulo}</PreviewTitle>
+            <PreviewMeta>
+              {preview.contexto.municipio}
+              {" · "}
+              {preview.contexto.tipo_personal}
+              {" · "}
+              {preview.contexto.anio}
+              {preview.contexto.mes != null
+                ? ` · ${MONTHS[(preview.contexto.mes - 1 + 12) % 12]}`
+                : ""}
+            </PreviewMeta>
+
+            {preview.advertencias?.length > 0 && (
+              <AlertList>
+                {preview.advertencias.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </AlertList>
+            )}
+
+            {preview.sin_datos ? (
+              <EmptyPreview>{t("reports.noData")}</EmptyPreview>
+            ) : (
+              <>
+                <ReportKpis indicators={preview.indicadores} />
+
+                {preview.secciones.map((section) => (
+                  <SectionBlock key={section.id}>
+                    <SectionHeading>{section.titulo}</SectionHeading>
+                    {section.nota ? (
+                      <SectionNote>{section.nota}</SectionNote>
+                    ) : null}
+                    {section.grafica ? (
+                      <ReportChart chart={section.grafica} />
+                    ) : null}
+                    <ReportSectionTable
+                      columns={section.columnas}
+                      rows={section.filas}
+                    />
+                  </SectionBlock>
+                ))}
+              </>
+            )}
+
+            {preview.metodologia?.length > 0 && (
+              <MethodologyDetails>
+                <summary>{t("reports.methodology")}</summary>
+                <ul>
+                  {preview.metodologia.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </MethodologyDetails>
+            )}
+          </PreviewCard>
+        )}
       </Wrap>
+
+      {preview ? (
+        <BackToFiltersButton
+          type="button"
+          $visible={showBackToFilters}
+          onClick={scrollToFilters}
+          aria-label={t("reports.backToFilters")}
+          title={t("reports.backToFilters")}
+          aria-hidden={!showBackToFilters}
+          tabIndex={showBackToFilters ? 0 : -1}
+        >
+          <ChevronUp size={18} aria-hidden />
+          <BackToFiltersLabel>{t("reports.backToFilters")}</BackToFiltersLabel>
+        </BackToFiltersButton>
+      ) : null}
     </Page>
   );
 };

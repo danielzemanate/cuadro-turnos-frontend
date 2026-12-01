@@ -1,74 +1,72 @@
 import styled from "styled-components";
 
-/* -------- Contenedor -------- */
+const brand = {
+  blue: "#011e62",
+  blueSoft: "#0F2167",
+  green: "#6fb830",
+  greenHover: "#5da028",
+  border: "#e5e7eb",
+  muted: "#4b5563",
+};
+
 export const Wrapper = styled.div`
-  min-height: 100%;
-  padding: 2rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0;
   display: flex;
   align-items: flex-start;
-  justify-content: center;
+  justify-content: stretch;
+`;
+
+export const Card = styled.div<{ $slim?: boolean }>`
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid ${brand.border};
+  border-radius: 1rem;
+  padding: 1.75rem;
+  text-align: left;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
 
   @media (max-width: 768px) {
     padding: 1rem;
+    border-radius: 0.75rem;
   }
 `;
 
-/* Card base (slim para el primer paso si quieres mantenerlo) */
-export const Card = styled.div<{ $slim?: boolean }>`
-  width: 100%;
-  max-width: ${(p) => (p.$slim ? "720px" : "1120px")};
-  background: #fff;
-  border: 1px solid #d1d5db;
-  border-radius: 12px;
-  padding: ${(p) => (p.$slim ? "1.25rem 1rem 1.5rem" : "2.25rem 2rem 2.5rem")};
-  text-align: center;
-  box-shadow: 0 2px 10px rgba(16, 24, 40, 0.04);
-
-  @media (max-width: 768px) {
-    padding: ${(p) => (p.$slim ? "1rem" : "1.5rem 1rem")};
-    border-radius: 8px;
-    max-width: 100%;
-    /* Prevenir overflow horizontal */
-    overflow-x: hidden;
-  }
-`;
-
-/* Título/Subtitle */
 export const Title = styled.h2<{
   $small?: boolean;
   $upper?: boolean;
   $left?: boolean;
 }>`
-  margin: 0 0 0.75rem 0;
-  font-size: ${(p) => (p.$small ? "1.5rem" : "2rem")};
+  margin: 0 0 0.5rem 0;
+  font-size: ${(p) => (p.$small ? "1.35rem" : "1.5rem")};
   font-weight: 800;
-  letter-spacing: 0.5px;
-  color: #0b1324;
-  text-transform: ${(p) => (p.$upper ? "uppercase" : "none")};
-  text-align: ${(p) => (p.$left ? "left" : "center")};
+  color: ${brand.blue};
+  text-transform: ${(p) => (p.$upper ? "none" : "none")};
+  text-align: left;
 
   @media (max-width: 768px) {
-    font-size: ${(p) => (p.$small ? "1.35rem" : "1.75rem")};
+    font-size: 1.25rem;
   }
 `;
 
 export const Subtitle = styled.p<{ $small?: boolean; $left?: boolean }>`
-  margin: 0 0 1.25rem 0;
-  font-size: ${(p) => (p.$small ? "1rem" : "1.125rem")};
-  color: #111827;
-  text-align: ${(p) => (p.$left ? "left" : "center")};
-
-  @media (max-width: 768px) {
-    font-size: ${(p) => (p.$small ? "0.95rem" : "1rem")};
-    margin: 0 0 1rem 0;
-  }
+  margin: 0 0 1.5rem 0;
+  font-size: 0.95rem;
+  color: ${brand.muted};
+  text-align: left;
 `;
 
-/* -------- Controles (paso 1) -------- */
 export const ControlsRow = styled.div`
   display: grid;
   gap: 0.75rem;
   grid-template-columns: 1fr auto;
+  align-items: end;
 
   @media (max-width: 520px) {
     grid-template-columns: 1fr;
@@ -78,20 +76,19 @@ export const ControlsRow = styled.div`
 export const Select = styled.select`
   width: 100%;
   min-width: 0;
-  height: 42px;
+  height: 48px;
   padding: 0 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
   background: #fff;
   font-size: 1rem;
   color: #111827;
   outline: none;
-  /* Prevenir overflow */
   box-sizing: border-box;
 
   &:focus {
-    border-color: #94a3b8;
-    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+    border-color: ${brand.blue};
+    box-shadow: 0 0 0 2px rgba(1, 30, 98, 0.18);
   }
 
   &:disabled {
@@ -102,142 +99,128 @@ export const Select = styled.select`
 `;
 
 export const Button = styled.button`
-  height: 42px;
-  padding: 0 1rem;
+  height: 48px;
+  min-width: 160px;
+  padding: 0 1.25rem;
   border: none;
-  border-radius: 8px;
-  background: #6fb830;
+  border-radius: 10px;
+  background: ${brand.blue};
   color: #fff;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
   cursor: pointer;
-  width: 160px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   box-sizing: border-box;
-
   transition:
     transform 0.06s ease,
-    filter 0.2s ease,
+    background 0.2s ease,
     opacity 0.2s ease;
+
   &:hover:not(:disabled) {
-    filter: brightness(1.05);
+    background: ${brand.blueSoft};
   }
   &:active:not(:disabled) {
     transform: translateY(1px);
   }
   &:disabled {
-    opacity: 0.6;
+    opacity: 0.55;
     cursor: not-allowed;
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 520px) {
     width: 100%;
+    min-width: 0;
   }
 `;
 
-/* -------- Formulario (paso 2) -------- */
 export const FormCard = styled(Card)`
-  max-width: 960px; /* más ancho para el form */
   text-align: left;
 `;
 
-/* Header con flecha izq (solo ícono) + título centrado + espacio a la derecha */
 export const FormHeader = styled.div`
   display: grid;
-  grid-template-columns: 40px 1fr 40px;
+  grid-template-columns: 44px 1fr 44px;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 1.5rem; /* Aumentar espacio debajo del header */
-
-  @media (max-width: 768px) {
-    margin-bottom: 1rem;
-  }
+  margin-bottom: 1rem;
 `;
 
 export const BackIconBtn = styled.button`
-  width: 40px;
-  height: 40px;
-  border: 1px solid #e5e7eb;
+  width: 44px;
+  height: 44px;
+  border: 1px solid ${brand.border};
   border-radius: 10px;
-  background: #f8fafc;
-  color: #0b1324;
+  background: rgba(1, 30, 98, 0.04);
+  color: ${brand.blue};
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: filter 0.2s ease;
+  transition: background 0.2s ease;
 
   &:hover {
-    filter: brightness(0.96);
+    background: rgba(1, 30, 98, 0.08);
   }
 `;
 
 export const HeaderTitle = styled.h2`
   margin: 0;
   text-align: center;
-  font-size: 1.75rem;
+  font-size: 1.35rem;
   font-weight: 800;
-  letter-spacing: 0.5px;
-  color: #0b1324;
-  text-transform: uppercase;
+  color: ${brand.blue};
 
   @media (max-width: 768px) {
-    font-size: 1.5rem;
+    font-size: 1.15rem;
   }
 `;
 
-/* Grid del formulario con mejor spacing */
 export const FormGrid = styled.div`
   display: grid;
-  gap: 2rem; /* Aumentar separación vertical entre filas */
+  gap: 1.5rem;
   grid-template-columns: 1fr 1fr;
-  margin-bottom: 2rem; /* Espacio antes de los botones */
+  margin-bottom: 1.5rem;
 
   @media (max-width: 960px) {
     grid-template-columns: 1fr;
-    gap: 1.5rem; /* Reducir un poco en móviles */
-  }
-
-  @media (max-width: 768px) {
-    gap: 1.25rem;
-    margin-bottom: 1.5rem;
   }
 `;
 
-/* Container para cada campo del formulario */
 export const FormField = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 0.5rem; /* Espacio entre label e input */
+  gap: 0.5rem;
   width: 100%;
 `;
 
 export const Label = styled.label`
   display: block;
   font-weight: 700;
-  color: #0b1324;
-  font-size: 0.95rem;
-  margin: 0; /* Remover margin por defecto */
+  color: ${brand.blue};
+  font-size: 0.875rem;
+  margin: 0;
 `;
 
 export const Input = styled.input`
   width: 100%;
-  height: 42px;
+  height: 48px;
   padding: 0 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
   background: #fff;
   font-size: 1rem;
   color: #111827;
   outline: none;
-  box-sizing: border-box; /* Importante para evitar overflow */
+  box-sizing: border-box;
 
   &:focus {
-    border-color: #94a3b8;
-    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+    border-color: ${brand.blue};
+    box-shadow: 0 0 0 2px rgba(1, 30, 98, 0.18);
   }
 
   &:disabled {
@@ -246,16 +229,12 @@ export const Input = styled.input`
     cursor: not-allowed;
   }
 
-  /* Estilos específicos para input de fecha */
   &[type="date"] {
-    /* Mejorar la apariencia del selector de fecha */
     font-family: inherit;
 
     &::-webkit-calendar-picker-indicator {
       cursor: pointer;
-      border-radius: 4px;
-      margin-left: 4px;
-      opacity: 0.6;
+      opacity: 0.7;
 
       &:hover {
         opacity: 1;
@@ -264,7 +243,6 @@ export const Input = styled.input`
   }
 `;
 
-/* Container específico para checkbox */
 export const CheckboxContainer = styled.div`
   display: flex;
   flex-direction: column;
@@ -280,17 +258,17 @@ export const CheckboxRow = styled.div`
   input[type="checkbox"] {
     width: 18px;
     height: 18px;
-    accent-color: #0b1324;
+    accent-color: ${brand.blue};
     cursor: pointer;
   }
 
   label {
     font-weight: 600;
-    color: #0b1324;
+    color: ${brand.blueSoft};
     user-select: none;
     cursor: pointer;
     font-size: 0.95rem;
-    margin: 0; /* Remover margin por defecto */
+    margin: 0;
   }
 `;
 
@@ -298,14 +276,14 @@ export const ActionsRow = styled.div`
   display: flex;
   gap: 0.75rem;
   justify-content: flex-end;
-  padding-top: 1rem; /* Separación adicional del formulario */
-  border-top: 1px solid #f1f5f9; /* Línea sutil para separar */
+  padding-top: 1rem;
+  border-top: 1px solid ${brand.border};
 
   @media (max-width: 720px) {
     justify-content: stretch;
 
     button {
-      flex: 1; /* Los botones ocupan todo el ancho disponible */
+      flex: 1;
     }
   }
 `;

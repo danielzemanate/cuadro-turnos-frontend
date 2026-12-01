@@ -91,7 +91,7 @@ export const ModuleName = styled.h3`
   margin: 0;
   font-size: 1.25rem;
   font-weight: 600;
-  color: #374151;
+  color: #011e62;
   word-break: break-word;
 
   @media screen and (max-width: ${BreakpointsUx.tabletMedium}) {

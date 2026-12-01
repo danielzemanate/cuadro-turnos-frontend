@@ -1,4 +1,5 @@
 import {
+  IAvanceDiligenciamientoParams,
   IChangeSupportStaff,
   ICreateSupportStaff,
   IDataAddPatient,
@@ -121,6 +122,12 @@ const ScheduleService = {
     return await api.post(
       `${import.meta.env.VITE_APP_BACK_ESE}api/cuadros/cambiar-personal`,
       data,
+    );
+  },
+  getScheduleProgress: async (params?: IAvanceDiligenciamientoParams) => {
+    return await api.get(
+      `${import.meta.env.VITE_APP_BACK_ESE}api/cuadros/avance-diligenciamiento`,
+      { params },
     );
   },
 };
