@@ -123,17 +123,14 @@ const UsersConfig: React.FC = () => {
       creado_por: userData?.user?.id ?? 0,
     };
 
-    console.log("payload permiso especial =>", payload);
     await dispatchThunk(createSpecialPermit(payload));
   };
 
   return (
     <Wrapper>
       {!hideSelector ? (
-        <Card $slim>
-          <Title $small $upper>
-            {t("usersConfig.selectCoordinator.title")}
-          </Title>
+        <Card>
+          <Title $small>{t("usersConfig.selectCoordinator.title")}</Title>
           <Subtitle $small>
             {t("usersConfig.selectCoordinator.subtitle")}
           </Subtitle>

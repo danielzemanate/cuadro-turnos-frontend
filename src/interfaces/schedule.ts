@@ -159,3 +159,33 @@ export interface IChangeSupportStaff {
   es_apoyo: boolean;
   id_tipo_personal_salud: number;
 }
+
+export interface IConteoDiligenciamiento {
+  personal_asignado: number;
+  casillas_posibles: number;
+  casillas_diligenciadas: number;
+  casillas_sin_tipo: number;
+  porcentaje_diligenciado: number | null;
+}
+
+export interface IAvanceCuadro extends IConteoDiligenciamiento {
+  id_cuadro_mes: number;
+  id_municipio: number;
+  municipio: string;
+  id_tipo_personal_salud: number;
+  tipo_personal_salud: string;
+}
+
+export interface IAvanceDiligenciamiento {
+  anio: number | null;
+  mes: number | null;
+  totales: IConteoDiligenciamiento;
+  cuadros: IAvanceCuadro[];
+}
+
+export interface IAvanceDiligenciamientoParams {
+  anio?: number;
+  mes?: number;
+  id_municipio?: number;
+  id_tipo_personal_salud?: number;
+}

@@ -132,7 +132,8 @@
     "updateSuccess": "Actualización Correcta",
     "createSuccess": "Creación Correcta",
     "deleteSuccess": "Eliminación Correcta",
-    "requestSuccess": "Solicitud éxitosa"
+    "requestSuccess": "Solicitud éxitosa",
+    "missingFilters": "Por favor completa todos los filtros."
   },
   "common": {
     "select": "Seleccionar",
@@ -162,18 +163,18 @@
   },
   "usersConfig": {
     "selectCoordinator": {
-      "title": "Seleccionar coordinador",
-      "subtitle": "Por favor seleccione el coordinador autorizado para permisos especiales",
+      "title": "Permisos especiales",
+      "subtitle": "Elige el coordinador que podrá editar turnos fuera de la ventana normal.",
       "aria": "Seleccionar coordinador",
       "result": "Coordinador seleccionado:"
     },
     "permitForm": {
-      "title": "Permiso especial",
-      "subtitle": "Complete los siguientes campos:",
-      "until": "Hasta",
+      "title": "Nuevo permiso especial",
+      "subtitle": "Define hasta cuándo aplica y a qué cuadro. Opcionalmente márcalo como novedad.",
+      "until": "Vigente hasta",
       "sheet": "Cuadro (mes)",
-      "changeType": "¿Es novedad?",
-      "novedadLabel": "Marcar como novedad"
+      "changeType": "Tipo de permiso",
+      "novedadLabel": "Es permiso de novedades"
     }
   },
   "administration": {
@@ -385,10 +386,27 @@
   },
   "reports": {
     "title": "Reportes",
-    "subtitle": "Selecciona el tipo y subtipo de reporte. Luego define los filtros para descargar.",
+    "subtitle": "Elige tipo, subtipo y filtros. La vista previa aparece debajo al consultarla; también puedes descargar el PDF directo.",
     "type": "Tipo de reporte",
     "subtype": "Subtipo de reporte",
-    "noReportAvailable": "Aún no hay reportes disponibles para descargar para este tipo y subtipo. Estamos trabajando en ello y próximamente estarán disponibles."
+    "consult": "Ver vista previa",
+    "downloadPdf": "Descargar PDF",
+    "actionsHint": "Al ver la vista previa la pantalla baja al resultado. Si solo necesitas el archivo, pulsa Descargar PDF.",
+    "backToFilters": "Volver a filtros",
+    "unavailable": "Este informe no está disponible con los datos del módulo.",
+    "unavailableShort": "no disponible",
+    "noData": "No hay registros de actividad para estos filtros.",
+    "methodology": "Metodología"
+  },
+  "scheduleProgress": {
+    "title": "Avance de cuadros",
+    "subtitle": "Periodo: {{period}}",
+    "noPeriod": "sin periodo",
+    "totalPct": "Avance total",
+    "filledCells": "Casillas diligenciadas",
+    "assignedStaff": "Personal asignado",
+    "empty": "No hay datos de avance para mostrar.",
+    "noSchedule": "Sin cuadro"
   },
   "appointments": {
     "title": "Citas programadas",

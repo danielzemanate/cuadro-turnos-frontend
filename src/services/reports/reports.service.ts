@@ -1,117 +1,50 @@
 import { AxiosResponse } from "axios";
-import { IReportFiltersData } from "../../interfaces/reports";
+import {
+  IReportCatalogItem,
+  IReportData,
+  IReportFiltersData,
+} from "../../interfaces/reports";
 import api from "../../lib/api";
 
+const buildReportParams = (data: IReportFiltersData): URLSearchParams => {
+  const params = new URLSearchParams({
+    id_tipo_reporte: String(data.id_tipo_reporte),
+    id_subtipo_reporte: String(data.id_subtipo_reporte),
+    anio: String(data.anio),
+    id_tipo_personal_salud: String(data.id_tipo_personal_salud),
+  });
+  if (data.mes != null) params.set("mes", String(data.mes));
+  if (data.id_municipio != null) {
+    params.set("id_municipio", String(data.id_municipio));
+  }
+  return params;
+};
+
 const ReportsService = {
-  fetchReportTypes: async () => {
+  fetchReportCatalog: async (): Promise<
+    AxiosResponse<IReportCatalogItem[]>
+  > => {
     return await api.get(
-      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/tipo-reporte`,
+      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/disponibles`,
     );
   },
-  fetchReportSubTypes: async (id_report_type: string) => {
+
+  fetchReportData: async (
+    data: IReportFiltersData,
+  ): Promise<AxiosResponse<IReportData>> => {
+    const params = buildReportParams(data);
     return await api.get(
-      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/subtipo-reporte?id_tipo_reporte=${id_report_type}`,
+      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/datos?${params}`,
     );
   },
-  fetchReportPatientsRegister: async (
+
+  fetchReportPdf: async (
     data: IReportFiltersData,
   ): Promise<AxiosResponse<Blob>> => {
-    const params = new URLSearchParams({
-      anio: data.anio.toString(),
-      mes: data.mes.toString(),
-      id_municipio: data.id_municipio.toString(),
-      id_tipo_personal_salud: data.id_tipo_personal_salud.toString(),
-    });
-
+    const params = buildReportParams(data);
     return await api.get(
-      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/registro-pacientes.pdf?${params}`,
-      {
-        responseType: "blob",
-      },
-    );
-  },
-  fetchReportMonthDetails: async (
-    data: IReportFiltersData,
-  ): Promise<AxiosResponse<Blob>> => {
-    const params = new URLSearchParams({
-      anio: data.anio.toString(),
-      mes: data.mes.toString(),
-      id_municipio: data.id_municipio.toString(),
-      id_tipo_personal_salud: data.id_tipo_personal_salud.toString(),
-    });
-
-    return await api.get(
-      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/mensual-detallado.pdf?${params}`,
-      {
-        responseType: "blob",
-      },
-    );
-  },
-  fetchReportAnualComparative: async (
-    data: IReportFiltersData,
-  ): Promise<AxiosResponse<Blob>> => {
-    const params = new URLSearchParams({
-      anio: data.anio.toString(),
-      id_municipio: data.id_municipio.toString(),
-      id_tipo_personal_salud: data.id_tipo_personal_salud.toString(),
-    });
-
-    return await api.get(
-      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/comparativo-anual.pdf?${params}`,
-      {
-        responseType: "blob",
-      },
-    );
-  },
-  fetchReportCostDetail: async (
-    data: IReportFiltersData,
-  ): Promise<AxiosResponse<Blob>> => {
-    const params = new URLSearchParams({
-      anio: data.anio.toString(),
-      mes: data.mes.toString(),
-      id_municipio: data.id_municipio.toString(),
-      id_tipo_personal_salud: data.id_tipo_personal_salud.toString(),
-    });
-
-    return await api.get(
-      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/costo-detallado.pdf?${params}`,
-      {
-        responseType: "blob",
-      },
-    );
-  },
-
-  fetchReportCostMonth: async (
-    data: IReportFiltersData,
-  ): Promise<AxiosResponse<Blob>> => {
-    const params = new URLSearchParams({
-      anio: data.anio.toString(),
-      mes: data.mes.toString(),
-      id_tipo_personal_salud: data.id_tipo_personal_salud.toString(),
-    });
-
-    return await api.get(
-      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/costo-comparativo-mensual.pdf?${params}`,
-      {
-        responseType: "blob",
-      },
-    );
-  },
-
-  fetchReportCostYear: async (
-    data: IReportFiltersData,
-  ): Promise<AxiosResponse<Blob>> => {
-    const params = new URLSearchParams({
-      anio: data.anio.toString(),
-      id_municipio: data.id_municipio.toString(),
-      id_tipo_personal_salud: data.id_tipo_personal_salud.toString(),
-    });
-
-    return await api.get(
-      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/costo-comparativo-anual.pdf?${params}`,
-      {
-        responseType: "blob",
-      },
+      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/generar.pdf?${params}`,
+      { responseType: "blob" },
     );
   },
 };

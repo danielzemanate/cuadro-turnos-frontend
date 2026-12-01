@@ -6,7 +6,7 @@ Guía de arquitectura para agentes de IA que trabajen en este repositorio. Lee e
 
 SPA de **gestión de cuadros de turnos** para la E.S.E. Suroccidente. Permite visualizar/editar turnos y novedades, registrar pacientes y demanda SIAU, generar reportes PDF, administrar catálogos/usuarios, otorgar permisos especiales de edición y gestionar **citas** (agenda, alta, cancelación y reprogramación) contra un backend aparte.
 
-**Stack:** React 19 · TypeScript · Vite 7 · Redux Toolkit + redux-thunk + redux-persist · styled-components · react-router-dom 7 · axios · Formik · i18next · lucide-react.
+**Stack:** React 19 · TypeScript · Vite 7 · Redux Toolkit + redux-thunk + redux-persist · styled-components · react-router-dom 7 · axios · Formik · i18next · lucide-react · recharts (solo informes).
 
 **Puerto dev:** `3000` (`npm run dev`).
 
@@ -168,8 +168,9 @@ Esta es la **fuente de verdad** de paths, roles y componentes del menú.
 | 8 | Cargue de archivos | `/dashboard/cargue-archivos` | 8,11 | `FileUpload` |
 | 9 | Vacaciones | `/dashboard/vacaciones` | 2 | `Vacations` con `mode="personal"` |
 | 10 | Gestión de Vacaciones | `/dashboard/gestion-vacaciones` | 6,7,8,11 | `Vacations` con `mode="admin"` |
+| 11 | Avance de cuadros | `/dashboard/avance-cuadros` | 1,6,7,8,10,11 (`SCHEDULE_PROGRESS_ROLES`) | `ScheduleProgress` |
 
-Helpers de permisos: `utils/permissions.ts` → `filterModulesByRole`, `hasPermission`, `getModuleByPath`, `hasIngenieroAccess` (Ingeniero **o** Subgerencia administrativa).
+Helpers de permisos: `utils/permissions.ts` → `filterModulesByRole`, `hasPermission`, `getModuleByPath`, `hasIngenieroAccess` (Ingeniero **o** Subgerencia administrativa), `SCHEDULE_PROGRESS_ROLES` / `canViewScheduleProgress` (roles 1, 6, 7, 8, 10, 11; módulo Avance de cuadros).
 
 **Subgerencia administrativa (8) = mismos permisos de UI que Ingeniero (11).** Usar `hasIngenieroAccess(roleId)` en checks de componente; no duplicar el `=== INGENIERO` suelto.
 
@@ -283,11 +284,14 @@ Base: `${import.meta.env.VITE_APP_BACK_ESE}`
 | `postUnmetDemand` | POST | `api/reportes/demanda-insatisfecha` |
 | `postCreateSupportStaff` | POST | `api/cuadros/agregar-personal` |
 | `postChangeSupportStaff` | POST | `api/cuadros/cambiar-personal` |
+| `getScheduleProgress` | GET | `api/cuadros/avance-diligenciamiento` (`anio`+`mes` juntos u omitidos; `id_municipio` / `id_tipo_personal_salud` opcionales) |
 
 ### Reports — `services/reports/reports.service.ts`
 
-- Catálogo: `api/reportes/tipo-reporte`, `api/reportes/subtipo-reporte`
-- PDFs (`responseType: "blob"`): `reporte/registro-pacientes.pdf`, `reporte/mensual-detallado.pdf`, `reporte/comparativo-anual.pdf`, `reporte/costo-detallado.pdf`, `reporte/costo-comparativo-mensual.pdf`, `reporte/costo-comparativo-anual.pdf`
+- Catálogo: `GET api/reportes/reporte/disponibles` (21 combinaciones; 18 disponibles; Oportunidad con `disponible: false` + `motivo`)
+- Vista previa: `GET api/reportes/reporte/datos` (JSON: indicadores, secciones, gráficas, advertencias, metodología)
+- PDF: `GET api/reportes/reporte/generar.pdf` (`responseType: "blob"`). Params: `id_tipo_reporte`, `id_subtipo_reporte`, `anio`, `id_tipo_personal_salud`; `mes` si `requiere_mes`; `id_municipio` si `requiere_municipio` (el comparativo mensual rechaza municipio)
+- Las 7 URLs PDF legacy del back siguen existiendo; el front ya no las usa
 
 ### Administration — `services/administration/administration.service.ts`
 
@@ -382,9 +386,13 @@ Filtro de estado: `PENDIENTE` | `CONFIRMADA` | `CANCELADA` | `ATENDIDA` (sin `NO
 
 ### Dashboard (`components/Dashboard/Dashboard.tsx`)
 
-- En `/dashboard`: grilla de módulos filtrados por rol.
+- En `/dashboard`: grilla de módulos filtrados por rol (sin bloque de avance encima).
 - En rutas hijas: breadcrumb (`Inicio › {módulo}`) + `<Outlet />`. Clic en **Inicio** limpia `schedule.monthData` / `schedule.options` y vuelve al home.
 - Al volver al home limpia `schedule.monthData` y `schedule.options` para no arrastrar datos entre módulos.
+
+### Avance de cuadros (`components/ScheduleProgress/ScheduleProgress.tsx`)
+
+Módulo `/dashboard/avance-cuadros` (`allowedRoles` = `SCHEDULE_PROGRESS_ROLES`: 1, 6, 7, 8, 10, 11). Coordinador fuerza `id_municipio` al suyo; el resto ve todos. Llama `GET api/cuadros/avance-diligenciamiento` (estado local; opciones de periodo/tipo también locales). KPI total + barras por municipio (agrupa `cuadros[]`; % = diligenciadas/posibles; sin fila → “Sin cuadro”). Semáforo (misma familia de colores que pacientes): &lt;50 % rojo, 50–79 % amarillo, ≥80 % verde. Una casilla = persona-día del cuadro base con tipo de atención (sin novedades).
 
 ### ScheduleViewer (`components/ScheduleViewer/ScheduleViewer.tsx`)
 
@@ -477,7 +485,7 @@ Si cambias una fórmula, actualiza esta tabla en el mismo commit.
 
 ### Reports (`components/Reports/Reports.tsx`)
 
-Elige tipo/subtipo + filtros y enruta la descarga por **nombre en minúsculas** del tipo/subtipo hacia uno de los 6 thunks de blob. Si no hay match → toast `reports.noReportAvailable`.
+Usa el catálogo unificado (`fetchReportCatalog`). Subtipos no disponibles se deshabilitan y muestran `motivo`. Oculta mes si `!requiere_mes` y municipio si `!requiere_municipio`. **Ver vista previa** (`fetchReportData`) es opcional; **Descargar PDF** (`fetchDownloadReportPdf`) funciona con los mismos filtros sin haber consultado (el back recalcula). Preview en estado local: KPIs, tablas, gráficas recharts, advertencias, metodología. `null` en valores/series se muestra como N/D o hueco, nunca como cero inventado. Helpers: `ReportFormatHelper`, componentes `ReportKpis` / `ReportSectionTable` / `ReportChart`.
 
 ### Administration (`components/Administration/Administration.tsx`)
 
@@ -586,6 +594,7 @@ Al **quitar** UI, borra también su clave en `es.json`: no dejes texto muerto. V
 - Reusar `DataTable` / `ConfirmDialog` / `Toast` en CRUDs.
 - Registrar módulos nuevos en `config/modules.ts` + ruta vía `getModuleRoutes`.
 - Usar `RolesDatabase` para checks de rol. Para permisos de Ingeniero incluir Subgerencia administrativa con `hasIngenieroAccess`.
+- Para el módulo Avance de cuadros usar `SCHEDULE_PROGRESS_ROLES` / `canViewScheduleProgress`; no hardcodear la lista de roles en el componente ni en `modules.ts`.
 - Props de styled-components con prefijo `$`.
 - Textos de UI vía `t(...)` y `es.json`.
 - Escribir comentarios en texto plano, sin emojis ni decoraciones (`// ✅`, `// 🚫`, banners de `====`).
@@ -622,7 +631,8 @@ Al **quitar** UI, borra también su clave en `es.json`: no dejes texto muerto. V
 | Reglas de novedades / total pacientes (días editables) | `ScheduleViewer.tsx` (`canEditNoveltyDay`, `canShowPatientsToggle`, `canEditPatientsDay`, gracia `PREVIOUS_MONTH_EDIT_GRACE_DAYS`) + esta sección en AGENTS.md |
 | Hasta cuándo se editan los turnos del mes en curso | `ScheduleViewer.tsx` (`canEditTurnos`) + `CURRENT_MONTH_TURNOS_EDIT_THROUGH_DAY` + `periodos_permiso` de `opciones-editables` |
 | Cambiar fórmulas o filas de la tabla SIAU | `ScheduleViewer/siau/SiauTypesTable.tsx` (`SIAU_IDS`, `HIDDEN_SIAU_IDS`, `calculatedByDay`) + tabla de fórmulas en este archivo |
-| Nuevo reporte PDF | `reports.service.ts` + `reportsActions.ts` + routing por nombre en `Reports.tsx` |
+| Informes (catálogo / preview / PDF) | `reports.service.ts` + `reportsActions.ts` + `Reports.tsx` + `ReportKpis` / `ReportSectionTable` / `ReportChart` + `interfaces/reports.ts` |
+| Avance de cuadros | `config/modules.ts` + `ScheduleProgress/` + `scheduleService.getScheduleProgress` + `fetchScheduleProgress` + `SCHEDULE_PROGRESS_ROLES` |
 | Nuevo tab de administración | `Administration.tsx` + form en `forms/` + service/actions |
 | Citas (agenda / cancelar / reprogramar) | `Appointments.tsx` + forms + `appointmentsActions.ts` + `appointments.service.ts` + `interfaces/appointments.ts` + `constants/appointments.constants.ts` |
 | Cargue de archivos (ASMET / NUEVA EPS) | `FileUpload.tsx` + `fileUploadActions.ts` + `fileUpload.service.ts` + `constants/fileUpload.constants.ts` |
