@@ -8,6 +8,7 @@ export const hasIngenieroAccess = (roleId?: number | null): boolean =>
 /** Roles del módulo Avance de cuadros (también `canViewScheduleProgress`). */
 export const SCHEDULE_PROGRESS_ROLES: number[] = [
   RolesDatabase.COORDINADOR,
+  RolesDatabase.DILIGENCIADOR,
   RolesDatabase.ADMINISTRADOR,
   RolesDatabase.GERENCIA,
   RolesDatabase.SUBGERENCIA_ADMINISTRATIVA,
