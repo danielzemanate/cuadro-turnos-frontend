@@ -168,9 +168,9 @@ Esta es la **fuente de verdad** de paths, roles y componentes del menú.
 | 8 | Cargue de archivos | `/dashboard/cargue-archivos` | 8,11 | `FileUpload` |
 | 9 | Vacaciones | `/dashboard/vacaciones` | 2 | `Vacations` con `mode="personal"` |
 | 10 | Gestión de Vacaciones | `/dashboard/gestion-vacaciones` | 6,7,8,11 | `Vacations` con `mode="admin"` |
-| 11 | Avance de cuadros | `/dashboard/avance-cuadros` | 1,6,7,8,10,11 (`SCHEDULE_PROGRESS_ROLES`) | `ScheduleProgress` |
+| 11 | Avance de cuadros | `/dashboard/avance-cuadros` | 1,3,6,7,8,10,11 (`SCHEDULE_PROGRESS_ROLES`) | `ScheduleProgress` |
 
-Helpers de permisos: `utils/permissions.ts` → `filterModulesByRole`, `hasPermission`, `getModuleByPath`, `hasIngenieroAccess` (Ingeniero **o** Subgerencia administrativa), `SCHEDULE_PROGRESS_ROLES` / `canViewScheduleProgress` (roles 1, 6, 7, 8, 10, 11; módulo Avance de cuadros).
+Helpers de permisos: `utils/permissions.ts` → `filterModulesByRole`, `hasPermission`, `getModuleByPath`, `hasIngenieroAccess` (Ingeniero **o** Subgerencia administrativa), `SCHEDULE_PROGRESS_ROLES` / `canViewScheduleProgress` (roles 1, 3, 6, 7, 8, 10, 11; módulo Avance de cuadros).
 
 **Subgerencia administrativa (8) = mismos permisos de UI que Ingeniero (11).** Usar `hasIngenieroAccess(roleId)` en checks de componente; no duplicar el `=== INGENIERO` suelto.
 
@@ -392,7 +392,7 @@ Filtro de estado: `PENDIENTE` | `CONFIRMADA` | `CANCELADA` | `ATENDIDA` (sin `NO
 
 ### Avance de cuadros (`components/ScheduleProgress/ScheduleProgress.tsx`)
 
-Módulo `/dashboard/avance-cuadros` (`allowedRoles` = `SCHEDULE_PROGRESS_ROLES`: 1, 6, 7, 8, 10, 11). Coordinador fuerza `id_municipio` al suyo; el resto ve todos. Llama `GET api/cuadros/avance-diligenciamiento` (estado local; opciones de periodo/tipo también locales). KPI total + barras por municipio (agrupa `cuadros[]`; % = diligenciadas/posibles; sin fila → “Sin cuadro”). Semáforo (misma familia de colores que pacientes): &lt;50 % rojo, 50–79 % amarillo, ≥80 % verde. Una casilla = persona-día del cuadro base con tipo de atención (sin novedades).
+Módulo `/dashboard/avance-cuadros` (`allowedRoles` = `SCHEDULE_PROGRESS_ROLES`: 1, 3, 6, 7, 8, 10, 11). Coordinador y Diligenciador fuerzan `id_municipio` al suyo; el resto ve todos. Llama `GET api/cuadros/avance-diligenciamiento` (estado local; opciones de periodo/tipo también locales). KPI total + barras por municipio (agrupa `cuadros[]`; % = diligenciadas/posibles; sin fila → “Sin cuadro”). Semáforo (misma familia de colores que pacientes): &lt;50 % rojo, 50–79 % amarillo, ≥80 % verde. Una casilla = persona-día del cuadro base con tipo de atención (sin novedades).
 
 ### ScheduleViewer (`components/ScheduleViewer/ScheduleViewer.tsx`)
 
@@ -412,7 +412,7 @@ Componente monolítico (~1360 líneas) que sirve **vista y edición**:
 
 Edición de celdas → `editScheduleDay` con `IDataEditScheduleData`. Una sola novedad por día/persona; sigla obligatoria.
 
-**Edición de turnos** (`canEditTurnos`, comparando `anio*12 + mes`): en **Editar Turnos y Novedades** la fila de siglas es editable si el mes seleccionado es **posterior** al mes calendario actual, si es el **mes en curso** y hoy es día `1..CURRENT_MONTH_TURNOS_EDIT_THROUGH_DAY` (**10** inclusive), o si ese año/mes está en `opciones-editables.periodos_permiso` (permiso especial vigente del usuario, también después del día 10 y en meses que ya no entran por la ventana normal). Si no se cumple, las celdas muestran el texto del backend y aparece `scheduleViewer.turnosReadOnlyHint`. Antes el mes en curso quedaba bloqueado desde el día 1. Las **novedades** del mes en curso siguen aparte. `handleAttentionChange` y las columnas de totales respetan `canEditTurnos`.
+**Edición de turnos** (`canEditTurnos`, comparando `anio*12 + mes`): en **Editar Turnos y Novedades** la fila de siglas es editable si el mes seleccionado es **posterior** al mes calendario actual, si es el **mes en curso** y hoy es día `1..CURRENT_MONTH_TURNOS_EDIT_THROUGH_DAY` (**10** inclusive), o si ese año/mes está en `opciones-editables.periodos_permiso` (permiso especial vigente del usuario, también después del día 10 y en meses que ya no entran por la ventana normal). Si no se cumple, las celdas muestran el texto del backend y aparece `scheduleViewer.turnosReadOnlyHint`. Antes el mes en curso quedaba bloqueado desde el día 1. Las **novedades** del mes en curso siguen aparte, salvo permiso especial: con `hasFullEditPermit` (`editable` + mes en `periodos_permiso`) se edita **todo** el cuadro de ese mes (turnos, novedades y total pacientes, todos los días, también meses pasados o futuros). `handleAttentionChange` y las columnas de totales respetan `canEditTurnos`.
 
 **Intervalo CE (solo Editar Turnos + tipo personal Médico):** al elegir la sigla **CE** en la celda normal (no novedad), se abre un modal de horario (`FormScheduleDayInterval`) **antes** de persistir. CEC y CED se guardan como cualquier otra sigla, sin modal. Se pueden agregar varios intervalos (“Agregar intervalo”) en formato **12 h AM/PM**. Horas **exactas** (`INTERVAL_REQUIRED_HOURS`): **CE = 8 h** (ni más ni menos). Cada intervalo: fin > inicio; el siguiente **no puede empezar antes** del fin del anterior (si el primero termina a las 11:00 AM, el siguiente empieza ≥ 11:00 AM). Si no cumple, Guardar queda deshabilitado. Flujo: `editScheduleDayWithInterval` → `POST editar-dia` → `id_cuadro_dia` → `POST editar-dia-intervalo` con `intervalos[]` (`HH:MM:SS.0000`, `activo: true`). Cancelar revierte la sigla. Helpers: `ScheduleIntervalHelper.ts`; constantes: `INTERVAL_REQUIRED_SIGLAS`, `requiresScheduleInterval`.
 
@@ -440,7 +440,7 @@ Cuando el toggle **Novedades** está activo se pintan dos filas por persona:
 - `submitNovelty` centraliza el envío a `editScheduleDay`: lo llaman el cambio de sigla y el blur de horas.
 - **No existe fila de “Justificación Novedades”** en el cuadro. El campo `justificacion` sigue en el backend y se **reenvía tal cual** desde `submitNovelty` para no borrar lo guardado.
 - En **Visualización Turnos**, el toggle de novedades se muestra (cualquier mes). Las celdas son solo lectura **excepto** el **mes anterior** durante los primeros `PREVIOUS_MONTH_EDIT_GRACE_DAYS` días del mes en curso (hoy = 5): en esa ventana **todos** los días del mes anterior son editables (el mes anterior no aparece en opciones-editables).
-- En **Editar Turnos y Novedades**, el toggle de novedades solo aparece para el mes calendario actual. Se pueden editar los días desde el 1 hasta la fecha actual (`day <= todayDay`); los días posteriores se muestran en modo lectura. Para meses futuros el toggle no se renderiza y `showNovedades` se fuerza a `false`.
+- En **Editar Turnos y Novedades**, el toggle de novedades solo aparece para el mes calendario actual (o un mes con permiso especial vigente). Se pueden editar los días desde el 1 hasta la fecha actual (`day <= todayDay`); los días posteriores se muestran en modo lectura. Con permiso especial (`hasFullEditPermit`) el toggle aparece y se editan todos los días del mes. Para otros meses futuros el toggle no se renderiza y `showNovedades` se fuerza a `false`.
 - `canEditNoveltyDay` / `canShowNoveltyToggle` centralizan esas reglas. Los handlers también lo validan antes de modificar estado o llamar al backend.
 - Al final de los días hay tres columnas: **Total programados**, **Total novedades** y **Total**. Los tres números van en la fila del nombre de cada persona (salud y apoyo) y suman el mes. El resto de filas de esa persona deja esas celdas vacías.
 - Al pie hay tres filas, siempre visibles (también con el toggle de novedades apagado): **Total programados**, **Total novedades** y **Total**. Cada una suma, por día, a todo el personal de la tabla. La suma del mes queda en la columna del mismo nombre. La columna Total de la fila Total es el total del cuadro.
@@ -453,8 +453,8 @@ Visible en **Visualización Turnos** y en **Editar Turnos y Novedades**.
 
 | Concern | Visualización (`editable=false`) | Editar Turnos (`editable=true`) |
 |---|---|---|
-| Mostrar toggle | Siempre (`canShowPatientsToggle`) | Solo mes calendario actual; en otros meses se oculta y `showPacientes` se fuerza a `false` |
-| Editar celda | Coordinador e Ingeniero/Subgerencia: solo mes anterior si hoy ≤ `PREVIOUS_MONTH_EDIT_GRACE_DAYS` (5), todos los días. Diligenciador (3): cualquier mes pasado (todos los días) y el mes en curso con `day <= todayDay`. Mes futuro: solo lectura | Mes actual: `day <= todayDay`. Otros meses: no |
+| Mostrar toggle | Siempre (`canShowPatientsToggle`) | Mes calendario actual o mes con permiso especial (`hasFullEditPermit`); en otros meses se oculta y `showPacientes` se fuerza a `false` |
+| Editar celda | Coordinador e Ingeniero/Subgerencia: solo mes anterior si hoy ≤ `PREVIOUS_MONTH_EDIT_GRACE_DAYS` (5), todos los días. Diligenciador (3): cualquier mes pasado (todos los días) y el mes en curso con `day <= todayDay`. Mes futuro: solo lectura | Mes actual: `day <= todayDay`. Mes con permiso especial: todos los días. Otros meses: no |
 | Quién edita | Además del día, rol `canManagePatients`: COORDINADOR (1), DILIGENCIADOR (3) o Ingeniero/Subgerencia (11/8). La ventana amplia (meses pasados + mes en curso hasta hoy) es solo del diligenciador, porque no tiene el módulo de edición | Igual: rol `canManagePatients` |
 
 - Fila: una por persona con label `scheduleViewer.totalPatientsTreated`; input numérico (semáforo vía `PatientsColor`) solo si `canManagePatients && canEditPatientsDay(day)`; si no, texto del valor guardado.

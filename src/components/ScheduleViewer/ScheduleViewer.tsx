@@ -287,13 +287,20 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         todayDay <= CURRENT_MONTH_TURNOS_EDIT_THROUGH_DAY) ||
       hasSpecialPermitForSelectedMonth);
 
-  // Novedades: Editar Turnos = mes actual; Visualización = cualquier mes (Personal Salud solo lectura).
-  const canShowNoveltyToggle = !editable || isCurrentSelectedMonth;
+  // Permiso especial vigente en Editar Turnos: el cuadro de ese mes se edita
+  // completo (turnos, novedades y total pacientes, todos los días), sin las
+  // restricciones por fecha del mes en curso.
+  const hasFullEditPermit = editable && hasSpecialPermitForSelectedMonth;
+
+  // Novedades: Editar Turnos = mes actual o mes con permiso especial; Visualización = cualquier mes (Personal Salud solo lectura).
+  const canShowNoveltyToggle =
+    !editable || isCurrentSelectedMonth || hasFullEditPermit;
 
   const canEditNoveltyDay = useCallback(
     (day: number) => {
       if (isPersonalSaludRole) return false;
       if (editable) {
+        if (hasFullEditPermit) return true;
         return isCurrentSelectedMonth && day <= todayDay;
       }
       return canEditPreviousMonthInViewer;
@@ -301,6 +308,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     [
       isPersonalSaludRole,
       editable,
+      hasFullEditPermit,
       isCurrentSelectedMonth,
       canEditPreviousMonthInViewer,
       todayDay,
@@ -310,12 +318,14 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   // Total pacientes: mismas reglas de visibilidad; Personal Salud solo lectura.
   // En Visualización el diligenciador edita meses pasados (todos los días) y el
   // mes en curso hasta hoy. El resto de roles sigue en la ventana de gracia.
-  const canShowPatientsToggle = !editable || isCurrentSelectedMonth;
+  const canShowPatientsToggle =
+    !editable || isCurrentSelectedMonth || hasFullEditPermit;
 
   const canEditPatientsDay = useCallback(
     (day: number) => {
       if (isPersonalSaludRole) return false;
       if (editable) {
+        if (hasFullEditPermit) return true;
         return isCurrentSelectedMonth && day <= todayDay;
       }
       if (isDiligenciadorRole) {
@@ -329,6 +339,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     [
       isPersonalSaludRole,
       editable,
+      hasFullEditPermit,
       isDiligenciadorRole,
       selectedMonthValue,
       currentMonthValue,
