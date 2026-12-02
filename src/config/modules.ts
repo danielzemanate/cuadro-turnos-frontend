@@ -59,7 +59,7 @@ export const MODULES: Module[] = [
     id: 3,
     name: "Generar Reporte",
     icon: FileBarChart,
-    allowedRoles: [1, 6, 7, 8, 10, 11, 13],
+    allowedRoles: [1, 3, 6, 7, 8, 10, 11, 13],
     component: Reports,
     path: "/dashboard/reportes",
     bgColor: "#D1FAE5",

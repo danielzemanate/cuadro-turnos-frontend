@@ -43,7 +43,7 @@
     "select": "Seleccionar",
     "download": "Descargar",
     "news": "Novedades",
-    "tableHeader": "Turnos Médicos {{site}}",
+    "tableHeader": "Turnos {{profession}} {{site}}",
     "columnProfessional": "Profesional",
     "rowHours": "N° De Horas",
     "totalProgramados": "Total programados",

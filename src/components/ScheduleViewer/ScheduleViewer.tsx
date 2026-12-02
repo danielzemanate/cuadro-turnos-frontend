@@ -1556,6 +1556,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
 
   const siteHeader = monthData
     ? t("scheduleViewer.tableHeader", {
+        profession: monthData.tipo_personal_salud,
         site: monthData.municipio,
       }).toUpperCase()
     : "";
