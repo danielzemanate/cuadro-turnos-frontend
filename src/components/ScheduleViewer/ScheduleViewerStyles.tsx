@@ -488,8 +488,9 @@ export const TableContainer = styled.div`
 `;
 
 export const DataTable = styled.table`
-  width: 100%;
-  min-width: 800px;
+  width: max-content;
+  margin-left: auto;
+  margin-right: auto;
   border-collapse: separate;
   border-spacing: 0;
   background: ${theme.colors.white};
@@ -497,11 +498,6 @@ export const DataTable = styled.table`
 
   ${media.md} {
     font-size: ${theme.fontSizes.xs};
-    min-width: 700px;
-  }
-
-  ${media.sm} {
-    min-width: 600px;
   }
 `;
 
@@ -516,7 +512,7 @@ export const TableHead = styled.thead``;
 
 export const TableBody = styled.tbody``;
 
-export const HeaderCell = styled.th<{ $sticky?: boolean }>`
+export const HeaderCell = styled.th<{ $sticky?: boolean; $summary?: boolean }>`
   background: ${theme.colors.tableHeader};
   color: ${theme.colors.textPrimary};
   font-weight: ${theme.fontWeights.extrabold};
@@ -576,9 +572,29 @@ export const HeaderCell = styled.th<{ $sticky?: boolean }>`
         max-width: 160px;
       `}
   }
+
+  ${(props) =>
+    props.$summary &&
+    css`
+      min-width: 96px;
+      max-width: 128px;
+      white-space: normal;
+      line-height: 1.2;
+      background: ${theme.colors.totalBgDark};
+
+      ${media.md} {
+        min-width: 84px;
+        max-width: 110px;
+      }
+
+      ${media.sm} {
+        min-width: 76px;
+        max-width: 100px;
+      }
+    `}
 `;
 
-export const DataCell = styled.td<{ $center?: boolean }>`
+export const DataCell = styled.td<{ $center?: boolean; $summary?: boolean }>`
   padding: ${theme.spacing.sm} ${theme.spacing.xs};
   border-bottom: 1px solid ${theme.colors.tableBorder};
   text-align: ${(props) => (props.$center ? "center" : "left")};
@@ -599,6 +615,26 @@ export const DataCell = styled.td<{ $center?: boolean }>`
     min-width: 40px;
     max-width: 55px;
   }
+
+  ${(props) =>
+    props.$summary &&
+    css`
+      min-width: 72px;
+      max-width: 110px;
+      font-weight: ${theme.fontWeights.bold};
+      background: ${theme.colors.totalBg};
+      border-left: 1px solid ${theme.colors.tableBorder};
+
+      ${media.md} {
+        min-width: 64px;
+        max-width: 96px;
+      }
+
+      ${media.sm} {
+        min-width: 58px;
+        max-width: 88px;
+      }
+    `}
 `;
 
 export const StaffNameCell = styled.td`
@@ -744,9 +780,12 @@ export const LoadingOverlay = styled.div`
   backdrop-filter: blur(2px);
 `;
 
-export const InputField = styled.input<{ $traffic?: PatientsTraffic }>`
+export const InputField = styled.input<{
+  $traffic?: PatientsTraffic;
+  $decimal?: boolean;
+}>`
   ${inputBase}
-  width: 60px;
+  width: ${(props) => (props.$decimal ? "4.75rem" : "60px")};
   text-align: center;
   padding: ${theme.spacing.xs};
   font-size: ${theme.fontSizes.sm};
@@ -866,14 +905,92 @@ export const SupportStaffButton = styled(ActionButton)`
   }
 `;
 
-export const SiauNameCell = styled(StaffNameCell)`
-  min-width: 320px;
-  max-width: 420px;
+const siauLabelColumn = css`
+  box-sizing: border-box;
+  width: 300px;
+  min-width: 260px;
+  max-width: 340px;
 
+  ${media.md} {
+    width: 220px;
+    min-width: 200px;
+    max-width: 240px;
+  }
+
+  ${media.sm} {
+    width: 160px;
+    min-width: 150px;
+    max-width: 176px;
+  }
+`;
+
+export const SiauTableContainer = styled(TableContainer)`
+  ${media.md} {
+    && {
+      padding-left: 0;
+      padding-right: 0;
+    }
+  }
+`;
+
+export const SiauHeaderCell = styled(HeaderCell)`
+  && {
+    ${siauLabelColumn}
+  }
+`;
+
+export const SiauNameCell = styled(StaffNameCell)`
+  && {
+    ${siauLabelColumn}
+    white-space: normal;
+    overflow: hidden;
+    text-overflow: clip;
+    line-height: 1.2;
+    vertical-align: middle;
+  }
+`;
+
+export const SiauNameText = styled.span`
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
   white-space: normal;
-  overflow: visible;
-  text-overflow: unset;
+  overflow-wrap: anywhere;
   line-height: 1.2;
+  width: calc(300px - ${theme.spacing.sm} * 2);
+
+  ${media.md} {
+    width: calc(220px - ${theme.spacing.xs} * 2);
+  }
+
+  ${media.sm} {
+    width: calc(160px - ${theme.spacing.xs} * 2);
+  }
+`;
+
+export const SiauValueCell = styled(DataCell)`
+  z-index: 1;
+  overflow: hidden;
+  white-space: nowrap;
+`;
+
+export const SiauInputField = styled(InputField)`
+  && {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: ${theme.spacing.xs};
+  }
+
+  ${media.md} {
+    && {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
 `;
 
 export const SiauCalculatedRow = styled.tr`
@@ -886,7 +1003,7 @@ export const SiauCalculatedNameCell = styled(SiauNameCell)`
   background: #e0f2fe; /* un poco más fuerte */
 `;
 
-export const SiauCalculatedCell = styled(DataCell)`
+export const SiauCalculatedCell = styled(SiauValueCell)`
   font-weight: ${theme.fontWeights.bold};
   background: #f0f9ff;
 

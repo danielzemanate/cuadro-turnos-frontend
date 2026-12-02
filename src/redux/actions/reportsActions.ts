@@ -7,6 +7,8 @@ import {
   setVariantToast,
 } from "./helpersActions";
 import {
+  IReportCatalogItem,
+  IReportData,
   IReportFiltersData,
   IReportTypes,
   ISubReportTypes,
@@ -17,61 +19,59 @@ import {
 import ReportsService from "../../services/reports/reports.service";
 import { AxiosResponse } from "axios";
 
-/**
- * Carga lista de tipos de reporte
- */
-export const fetchReportTypes = (): ThunkResult<Promise<void>> => {
-  return async (dispatch) => {
-    dispatch(setLoading(true));
-    try {
-      const response = await ReportsService.fetchReportTypes();
-      if (response.status === 200) {
-        const data = response.data as IReportTypes[];
-        dispatch({
-          type: constants.reportsSetTypes,
-          payload: data,
-        });
-      }
-    } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(setMessageToast(t("alerts.genericError")));
-      console.log(error?.message || error);
-    } finally {
-      dispatch(setLoading(false));
-    }
+const getErrorDetail = (error: unknown, fallback: string): string => {
+  const err = error as {
+    message?: string;
+    response?: { data?: Blob | { detail?: unknown; message?: string } };
   };
+
+  const data = err?.response?.data;
+  if (data && typeof data === "object" && !(data instanceof Blob)) {
+    const detail = data.detail;
+    if (typeof detail === "string" && detail.trim()) return detail.trim();
+    if (Array.isArray(detail)) {
+      const messages = detail
+        .map((item) =>
+          typeof item === "string"
+            ? item
+            : typeof item?.msg === "string"
+              ? item.msg
+              : null,
+        )
+        .filter(Boolean);
+      if (messages.length) return messages.join(" ");
+    }
+    if (typeof data.message === "string" && data.message.trim()) {
+      return data.message.trim();
+    }
+  }
+
+  if (typeof err?.message === "string" && err.message.trim()) {
+    return err.message.trim();
+  }
+  return fallback;
 };
 
-/**
- * Carga lista de subtipos por tipo de reporte
- */
-export const fetchReportSubTypes = (
-  id_report_type: string,
-): ThunkResult<Promise<void>> => {
-  return async (dispatch) => {
-    dispatch(setLoading(true));
-    try {
-      const response = await ReportsService.fetchReportSubTypes(id_report_type);
-      if (response.status === 200) {
-        const data = response.data as ISubReportTypes[];
-        dispatch({
-          type: constants.reportsSetSubTypes,
-          payload: data,
-        });
-      }
-    } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(setMessageToast(t("alerts.genericError")));
-      console.log(error?.message || error);
-    } finally {
-      dispatch(setLoading(false));
+const parseBlobErrorDetail = async (
+  res: AxiosResponse<Blob>,
+  fallback: string,
+): Promise<string> => {
+  const contentType = res.headers?.["content-type"] ?? "";
+  if (!contentType.includes("application/json")) return fallback;
+  try {
+    const text = await res.data.text();
+    const json = JSON.parse(text) as { detail?: unknown; message?: string };
+    if (typeof json?.detail === "string" && json.detail.trim()) {
+      return json.detail.trim();
     }
-  };
+    if (typeof json?.message === "string" && json.message.trim()) {
+      return json.message.trim();
+    }
+  } catch {
+    // keep fallback
+  }
+  return fallback;
 };
-
-// ===== Helpers internos para descarga de blob =====
 
 const handleBlobDownload = async (
   res: AxiosResponse<Blob>,
@@ -79,24 +79,16 @@ const handleBlobDownload = async (
 ): Promise<string> => {
   const contentType = res.headers?.["content-type"] ?? "application/pdf";
 
-  // Si el backend devuelve error JSON pero con 200 y blob, intenta detectarlo:
-  if (contentType.includes("application/json")) {
-    const text = await res.data.text();
-    let msg = t("alerts.downloadError") as string;
-
-    try {
-      const json = JSON.parse(text);
-      msg = json?.detail || json?.message || msg;
-    } catch (parseError) {
-      console.debug("Failed to parse error response as JSON:", parseError);
-    }
+  if (contentType.includes("application/json") || res.status >= 400) {
+    const msg = await parseBlobErrorDetail(
+      res,
+      t("alerts.downloadError") as string,
+    );
     throw new Error(msg);
   }
 
-  // Arma el blob
   const blob = new Blob([res.data], { type: contentType });
 
-  // Filename fallback
   let filename = defaultFilename;
   const dispo = res.headers?.["content-disposition"];
   if (dispo) {
@@ -106,7 +98,6 @@ const handleBlobDownload = async (
     }
   }
 
-  // Descarga
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -119,197 +110,166 @@ const handleBlobDownload = async (
   return filename;
 };
 
-// ===== REPORTES DE DESCARGA =====
+export const deriveReportTypes = (
+  catalog: IReportCatalogItem[],
+): IReportTypes[] => {
+  const seen = new Map<number, string>();
+  catalog.forEach((item) => {
+    if (!seen.has(item.id_tipo_reporte)) {
+      seen.set(item.id_tipo_reporte, item.tipo_reporte);
+    }
+  });
+  return Array.from(seen.entries()).map(([id, nombre]) => ({ id, nombre }));
+};
 
-// 1. Reporte de registro de pacientes
-export const fetchDownloadReportPatientsRegister = (
-  params: IReportFiltersData,
-): ThunkResult<Promise<void>> => {
+export const deriveReportSubTypes = (
+  catalog: IReportCatalogItem[],
+  idTipoReporte: number,
+): ISubReportTypes[] =>
+  catalog
+    .filter((item) => item.id_tipo_reporte === idTipoReporte)
+    .map((item) => ({
+      id: item.id_subtipo_reporte,
+      nombre: item.subtipo_reporte,
+      id_tipo_reporte: item.id_tipo_reporte,
+      disponible: item.disponible,
+      motivo: item.motivo,
+      requiere_mes: item.requiere_mes,
+      requiere_municipio: item.requiere_municipio,
+      modo: item.modo,
+      tema: item.tema,
+    }));
+
+/**
+ * Carga el catálogo unificado de informes y rellena tipos en el store.
+ * Retorna el catálogo completo para la UI.
+ */
+export const fetchReportCatalog = (): ThunkResult<
+  Promise<IReportCatalogItem[]>
+> => {
   return async (dispatch) => {
     dispatch(setLoading(true));
     try {
-      const res = await ReportsService.fetchReportPatientsRegister(params);
-
-      const defaultFilename = `reporte-pacientes-${params.anio}-${params.mes}.pdf`;
-      await handleBlobDownload(res, defaultFilename);
-
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("success"));
-      dispatch(setMessageToast(t("alerts.downloadSuccess") as string));
+      const response = await ReportsService.fetchReportCatalog();
+      if (response.status === 200) {
+        const catalog = response.data as IReportCatalogItem[];
+        dispatch({
+          type: constants.reportsSetTypes,
+          payload: deriveReportTypes(catalog),
+        });
+        return catalog;
+      }
+      return [];
     } catch (error) {
       dispatch(setOpenToast(true));
       dispatch(setVariantToast("error"));
       dispatch(
         setMessageToast(
-          error?.message || (t("alerts.downloadError") as string),
+          getErrorDetail(error, t("alerts.genericError") as string),
         ),
       );
-      console.error("Error downloading report registro pacientes:", error);
+      console.log((error as Error)?.message || error);
+      return [];
     } finally {
       dispatch(setLoading(false));
     }
   };
 };
 
-// 2. Reporte mensual detallado
-export const fetchDownloadReportMonthDetails = (
+/** Actualiza subtipos derivados del catálogo en el store. */
+export const setReportSubTypesFromCatalog = (
+  catalog: IReportCatalogItem[],
+  idTipoReporte: number,
+): ThunkResult<void> => {
+  return (dispatch) => {
+    dispatch({
+      type: constants.reportsSetSubTypes,
+      payload: deriveReportSubTypes(catalog, idTipoReporte),
+    });
+  };
+};
+
+/**
+ * Vista previa estructurada del informe. Retorna datos sin guardar en el store.
+ */
+export const fetchReportData = (
   params: IReportFiltersData,
-): ThunkResult<Promise<void>> => {
+): ThunkResult<Promise<IReportData | null>> => {
   return async (dispatch) => {
     dispatch(setLoading(true));
     try {
-      const res = await ReportsService.fetchReportMonthDetails(params);
-
-      const defaultFilename = `reporte-mensual-detallado-${params.anio}-${params.mes}.pdf`;
-      await handleBlobDownload(res, defaultFilename);
-
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("success"));
-      dispatch(setMessageToast(t("alerts.downloadSuccess") as string));
+      const response = await ReportsService.fetchReportData(params);
+      if (response.status === 200) {
+        return response.data as IReportData;
+      }
+      return null;
     } catch (error) {
       dispatch(setOpenToast(true));
       dispatch(setVariantToast("error"));
       dispatch(
         setMessageToast(
-          error?.message || (t("alerts.downloadError") as string),
+          getErrorDetail(error, t("alerts.genericError") as string),
         ),
       );
-      console.error("Error downloading report mensual detallado:", error);
+      console.error("Error loading report preview:", error);
+      return null;
     } finally {
       dispatch(setLoading(false));
     }
   };
 };
 
-// 3. Reporte comparativo anual (cantidad / registros)
-export const fetchDownloadReportAnualComparative = (
+/**
+ * Descarga el PDF del informe con los mismos filtros de la vista previa.
+ */
+export const fetchDownloadReportPdf = (
   params: IReportFiltersData,
 ): ThunkResult<Promise<void>> => {
   return async (dispatch) => {
     dispatch(setLoading(true));
     try {
-      const res = await ReportsService.fetchReportAnualComparative(params);
-
-      const defaultFilename = `reporte-comparativo-anual-${params.anio}.pdf`;
+      const res = await ReportsService.fetchReportPdf(params);
+      const defaultFilename = `informe_${params.id_tipo_reporte}_${params.id_subtipo_reporte}_${params.anio}.pdf`;
       await handleBlobDownload(res, defaultFilename);
 
       dispatch(setOpenToast(true));
       dispatch(setVariantToast("success"));
       dispatch(setMessageToast(t("alerts.downloadSuccess") as string));
     } catch (error) {
+      let message = getErrorDetail(error, t("alerts.downloadError") as string);
+
+      const blob = (error as { response?: { data?: Blob } })?.response?.data;
+      if (blob instanceof Blob) {
+        try {
+          const text = await blob.text();
+          const json = JSON.parse(text) as {
+            detail?: string;
+            message?: string;
+          };
+          if (typeof json?.detail === "string" && json.detail.trim()) {
+            message = json.detail.trim();
+          } else if (typeof json?.message === "string" && json.message.trim()) {
+            message = json.message.trim();
+          }
+        } catch {
+          // keep message
+        }
+      }
+
       dispatch(setOpenToast(true));
       dispatch(setVariantToast("error"));
-      dispatch(
-        setMessageToast(
-          error?.message || (t("alerts.downloadError") as string),
-        ),
-      );
-      console.error("Error downloading report comparativo anual:", error);
+      dispatch(setMessageToast(message));
+      console.error("Error downloading report pdf:", error);
     } finally {
       dispatch(setLoading(false));
     }
   };
 };
 
-// 4. Reporte costo detallado
-export const fetchDownloadReportCostDetail = (
-  params: IReportFiltersData,
-): ThunkResult<Promise<void>> => {
-  return async (dispatch) => {
-    dispatch(setLoading(true));
-    try {
-      const res = await ReportsService.fetchReportCostDetail(params);
-
-      const defaultFilename = `reporte-costo-detallado-${params.anio}-${params.mes}.pdf`;
-      await handleBlobDownload(res, defaultFilename);
-
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("success"));
-      dispatch(setMessageToast(t("alerts.downloadSuccess") as string));
-    } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(
-        setMessageToast(
-          error?.message || (t("alerts.downloadError") as string),
-        ),
-      );
-      console.error("Error downloading report costo detallado:", error);
-    } finally {
-      dispatch(setLoading(false));
-    }
-  };
-};
-
-// 5. Reporte costo comparativo mensual
-export const fetchDownloadReportCostMonth = (
-  params: IReportFiltersData,
-): ThunkResult<Promise<void>> => {
-  return async (dispatch) => {
-    dispatch(setLoading(true));
-    try {
-      const res = await ReportsService.fetchReportCostMonth(params);
-
-      const defaultFilename = `reporte-costo-comparativo-mensual-${params.anio}-${params.mes}.pdf`;
-      await handleBlobDownload(res, defaultFilename);
-
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("success"));
-      dispatch(setMessageToast(t("alerts.downloadSuccess") as string));
-    } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(
-        setMessageToast(
-          error?.message || (t("alerts.downloadError") as string),
-        ),
-      );
-      console.error(
-        "Error downloading report costo comparativo mensual:",
-        error,
-      );
-    } finally {
-      dispatch(setLoading(false));
-    }
-  };
-};
-
-// 6. Reporte costo comparativo anual
-export const fetchDownloadReportCostYear = (
-  params: IReportFiltersData,
-): ThunkResult<Promise<void>> => {
-  return async (dispatch) => {
-    dispatch(setLoading(true));
-    try {
-      const res = await ReportsService.fetchReportCostYear(params);
-
-      const defaultFilename = `reporte-costo-comparativo-anual-${params.anio}.pdf`;
-      await handleBlobDownload(res, defaultFilename);
-
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("success"));
-      dispatch(setMessageToast(t("alerts.downloadSuccess") as string));
-    } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(
-        setMessageToast(
-          error?.message || (t("alerts.downloadError") as string),
-        ),
-      );
-      console.error("Error downloading report costo comparativo anual:", error);
-    } finally {
-      dispatch(setLoading(false));
-    }
-  };
-};
-
-/** Limpia tipos de reporte (útil en logout o cambio de contexto) */
 export const clearReportTypes = () => ({
   type: constants.reportsClearTypes,
 });
 
-/** Limpia subtipos de reporte (útil cuando cambia el tipo seleccionado o en logout) */
 export const clearReportSubTypes = () => ({
   type: constants.reportsClearSubTypes,
 });

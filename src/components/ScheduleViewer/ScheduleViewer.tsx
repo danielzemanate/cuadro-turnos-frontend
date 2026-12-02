@@ -2,11 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { Download, ArrowLeft } from "lucide-react";
-import {
-  isValidNoveltyHoursInput,
-  parseNoveltyHours,
-  formatNoveltyHours,
-} from "../../helpers/NoveltyHoursHelper";
 
 import LoadingSpinner from "../Shared/LoadingSpinner/LoadingSpinner";
 import {
@@ -76,6 +71,7 @@ import {
   addUnmetDemand,
 } from "../../redux/actions/scheduleActions";
 import { useAppDispatchThunk } from "../../hooks/storeHooks";
+import { useDelayedLoading } from "../../hooks/useDelayedLoading";
 import {
   getDayAbbreviation,
   daysInMonth,
@@ -83,14 +79,19 @@ import {
   createDayBuckets,
   isValidFormState,
   formatPersonName,
+  formatSignedDecimal,
   getNoveltyJustifications,
+  parseSignedDecimal,
+  sanitizeSignedDecimal,
   sumNoveltyHours,
   sortPeriodos,
   findPeriodo,
+  schedulePdfFilename,
 } from "../../helpers/ScheduleHelper";
 import { IDownloadSchedule } from "../../interfaces/utils";
 import { fetchDownloadSchedule } from "../../redux/actions/utilsActions";
 import {
+  CURRENT_MONTH_TURNOS_EDIT_THROUGH_DAY,
   PersonalTypesDatabase,
   PREVIOUS_MONTH_EDIT_GRACE_DAYS,
   RoleId,
@@ -130,6 +131,48 @@ interface FetchDataAddUnmetDemandResponse {
   data: IDataAddUnmetDemand[];
 }
 
+type DayHourSplit = {
+  programmed: number;
+  novelty: number;
+};
+
+type PersonHourTotals = DayHourSplit & {
+  total: number;
+  byDay: Record<number, DayHourSplit>;
+};
+
+type ScheduleHourTotals = {
+  byPerson: Record<number, PersonHourTotals>;
+  byDay: Record<number, DayHourSplit & { total: number }>;
+  programmed: number;
+  novelty: number;
+  total: number;
+};
+
+const EMPTY_SUMMARY: Array<number | null> = [null, null, null];
+
+function addHours(left: number, right: number): number {
+  return Math.round((left + right) * 100) / 100;
+}
+
+function SummaryCells({
+  cellKey,
+  values,
+}: {
+  cellKey: string;
+  values: Array<number | null>;
+}) {
+  return (
+    <>
+      {values.map((value, index) => (
+        <DataCell key={`${cellKey}-${index}`} $center $summary>
+          {value == null ? "" : formatSignedDecimal(value)}
+        </DataCell>
+      ))}
+    </>
+  );
+}
+
 const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   editable = false,
 }) => {
@@ -137,6 +180,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   const dispatchThunk = useAppDispatchThunk();
 
   const { loading } = useSelector((state: AppState) => state.helpers);
+  const showLoading = useDelayedLoading(loading);
   const { userData } = useSelector((state: AppState) => state.user);
   const { options, monthData, attentionTypes, siauTypes } = useSelector(
     (state: AppState) => state.schedule,
@@ -162,6 +206,8 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
 
   // Personal Salud (médico): ve novedades/pacientes en solo lectura; no ve SIAU
   const isPersonalSaludRole = roleIdNum === RolesDatabase.PERSONAL_SALUD;
+  // Registra el total de pacientes desde Visualización.
+  const isDiligenciadorRole = roleIdNum === RolesDatabase.DILIGENCIADOR;
 
   const canManagePatients = useMemo(() => {
     return (
@@ -206,6 +252,8 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   // Mes calendario anterior (incluye cambio de año: enero → diciembre del año previo).
   // El mes anterior no viene en opciones-editables: su edición de novedades/pacientes
   // se hace en Visualización, solo durante la ventana de gracia del mes en curso.
+  // Excepción de pacientes: el diligenciador edita cualquier mes pasado y el mes
+  // en curso hasta hoy (canEditPatientsDay).
   const previousMonth = todayMonth === 1 ? 12 : todayMonth - 1;
   const previousYear = todayMonth === 1 ? todayYear - 1 : todayYear;
   const isPreviousSelectedMonth =
@@ -217,15 +265,27 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   const canEditPreviousMonthInViewer =
     !editable && isPreviousSelectedMonth && isInPreviousMonthGracePeriod;
 
-  // Los turnos solo se editan en meses futuros (posteriores al mes calendario actual).
-  // El mes actual y anteriores quedan en solo lectura: para eso están las novedades.
+  // Turnos: meses futuros, el mes en curso hasta el día 10, o un permiso
+  // especial vigente para el año/mes seleccionado (también después del día 10).
   const selectedMonthValue = selectedPeriod
     ? selectedPeriod.anio * 12 + selectedPeriod.mes
     : null;
   const currentMonthValue = todayYear * 12 + todayMonth;
   const isFutureSelectedMonth =
     selectedMonthValue !== null && selectedMonthValue > currentMonthValue;
-  const canEditTurnos = editable && isFutureSelectedMonth;
+  const hasSpecialPermitForSelectedMonth = (
+    options?.periodos_permiso ?? []
+  ).some(
+    (periodo) =>
+      periodo.anio === selectedPeriod?.anio &&
+      periodo.mes === selectedPeriod?.mes,
+  );
+  const canEditTurnos =
+    editable &&
+    (isFutureSelectedMonth ||
+      (isCurrentSelectedMonth &&
+        todayDay <= CURRENT_MONTH_TURNOS_EDIT_THROUGH_DAY) ||
+      hasSpecialPermitForSelectedMonth);
 
   // Novedades: Editar Turnos = mes actual; Visualización = cualquier mes (Personal Salud solo lectura).
   const canShowNoveltyToggle = !editable || isCurrentSelectedMonth;
@@ -248,6 +308,8 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   );
 
   // Total pacientes: mismas reglas de visibilidad; Personal Salud solo lectura.
+  // En Visualización el diligenciador edita meses pasados (todos los días) y el
+  // mes en curso hasta hoy. El resto de roles sigue en la ventana de gracia.
   const canShowPatientsToggle = !editable || isCurrentSelectedMonth;
 
   const canEditPatientsDay = useCallback(
@@ -256,11 +318,20 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       if (editable) {
         return isCurrentSelectedMonth && day <= todayDay;
       }
+      if (isDiligenciadorRole) {
+        if (selectedMonthValue === null) return false;
+        if (selectedMonthValue < currentMonthValue) return true;
+        if (isCurrentSelectedMonth) return day <= todayDay;
+        return false;
+      }
       return canEditPreviousMonthInViewer;
     },
     [
       isPersonalSaludRole,
       editable,
+      isDiligenciadorRole,
+      selectedMonthValue,
+      currentMonthValue,
       isCurrentSelectedMonth,
       canEditPreviousMonthInViewer,
       todayDay,
@@ -289,7 +360,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     {},
   );
 
-  // --- Novedades: horas digitadas por celda (admiten negativos) ---
+  // --- Novedades: horas digitadas por celda (decimales con coma y negativos) ---
   const [noveltyHoursByCell, setNoveltyHoursByCell] = useState<
     Record<string, string>
   >({});
@@ -345,6 +416,88 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     ],
     [monthData?.personal_de_salud, monthData?.personal_de_apoyo],
   );
+
+  const hourTotals = useMemo<ScheduleHourTotals>(() => {
+    const byPerson: ScheduleHourTotals["byPerson"] = {};
+    const byDay: ScheduleHourTotals["byDay"] = {};
+    days.forEach((day) => {
+      byDay[day] = { programmed: 0, novelty: 0, total: 0 };
+    });
+
+    let programmed = 0;
+    let novelty = 0;
+
+    allSchedulePeople.forEach((person) => {
+      const buckets = createDayBuckets(person.dias);
+      const personDays: Record<number, DayHourSplit> = {};
+      let personProgrammed = 0;
+      let personNovelty = 0;
+
+      days.forEach((day) => {
+        const key = `${person.id_usuario}-${day}`;
+        const selectedSigla = attentionByCell[key] || "";
+        const horasFromType =
+          attentionMapBySigla.get(selectedSigla)?.horas ?? 0;
+        const backendHoras = buckets[day]?.normal?.horas || 0;
+        const dayProgrammed = canEditTurnos ? horasFromType : backendHoras;
+
+        const noveltySigla =
+          noveltyByCell[key] ??
+          (buckets[day]?.novedades || [])[0]?.tipo_atencion ??
+          "";
+        const backendNoveltyHours = noveltySigla
+          ? Number(
+              (buckets[day]?.novedades || [])[0]?.horas ??
+                sumNoveltyHours(buckets[day]?.novedades || []),
+            ) || 0
+          : 0;
+        const dayNovelty = !noveltySigla
+          ? 0
+          : canEditNoveltyDay(day)
+            ? parseSignedDecimal(noveltyHoursByCell[key])
+            : backendNoveltyHours;
+
+        personDays[day] = {
+          programmed: dayProgrammed,
+          novelty: dayNovelty,
+        };
+        personProgrammed = addHours(personProgrammed, dayProgrammed);
+        personNovelty = addHours(personNovelty, dayNovelty);
+        byDay[day].programmed = addHours(byDay[day].programmed, dayProgrammed);
+        byDay[day].novelty = addHours(byDay[day].novelty, dayNovelty);
+        byDay[day].total = addHours(
+          byDay[day].total,
+          addHours(dayProgrammed, dayNovelty),
+        );
+      });
+
+      byPerson[person.id_usuario] = {
+        byDay: personDays,
+        programmed: personProgrammed,
+        novelty: personNovelty,
+        total: addHours(personProgrammed, personNovelty),
+      };
+      programmed = addHours(programmed, personProgrammed);
+      novelty = addHours(novelty, personNovelty);
+    });
+
+    return {
+      byPerson,
+      byDay,
+      programmed,
+      novelty,
+      total: addHours(programmed, novelty),
+    };
+  }, [
+    allSchedulePeople,
+    attentionByCell,
+    attentionMapBySigla,
+    canEditNoveltyDay,
+    canEditTurnos,
+    days,
+    noveltyByCell,
+    noveltyHoursByCell,
+  ]);
 
   const findSchedulePerson = useCallback(
     (idUsuario: number) =>
@@ -454,7 +607,9 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         // Novedad (solo una novedad por día y guarda tipo_atencion)
         const nov = (buckets[d]?.novedades || [])[0];
         nextNovelty[key] = nov?.tipo_atencion || "";
-        nextNoveltyHours[key] = nov ? formatNoveltyHours(nov.horas ?? 0) : "";
+        nextNoveltyHours[key] = nov
+          ? formatSignedDecimal(Number(nov.horas ?? 0))
+          : "";
       });
     });
 
@@ -687,7 +842,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     }
   }, [dispatchThunk, intervalForm, pendingIntervalEdit]);
 
-  // ===== NOVEDADES: sigla obligatoria; las horas se digitan (admiten negativos) =====
+  // ===== NOVEDADES: sigla obligatoria; las horas se digitan (coma y negativos) =====
   const submitNovelty = useCallback(
     (person: PersonalDeSalud, day: number, sigla: string, horas: number) => {
       if (!canEditNoveltyDay(day)) return;
@@ -726,10 +881,10 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       // Sigla obligatoria: si la limpian, solo bloqueamos edición (no enviamos)
       if (!newSigla) return;
 
-      const horas = parseNoveltyHours(noveltyHoursByCell[key]);
+      const horas = parseSignedDecimal(noveltyHoursByCell[key]);
       setNoveltyHoursByCell((prev) => ({
         ...prev,
-        [key]: formatNoveltyHours(horas),
+        [key]: formatSignedDecimal(horas),
       }));
       submitNovelty(person, day, newSigla, horas);
     },
@@ -740,12 +895,10 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     (userId: number, day: number, value: string) => {
       if (!canEditNoveltyDay(day)) return;
 
-      if (!isValidNoveltyHoursInput(value)) return;
-
       const key = `${userId}-${day}`;
       setNoveltyHoursByCell((prev) => ({
         ...prev,
-        [key]: value,
+        [key]: sanitizeSignedDecimal(value),
       }));
     },
     [canEditNoveltyDay],
@@ -759,10 +912,10 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       const sigla = noveltyByCell[key];
       if (!sigla) return;
 
-      const horas = parseNoveltyHours(noveltyHoursByCell[key]);
+      const horas = parseSignedDecimal(noveltyHoursByCell[key]);
       setNoveltyHoursByCell((prev) => ({
         ...prev,
-        [key]: formatNoveltyHours(horas),
+        [key]: formatSignedDecimal(horas),
       }));
       submitNovelty(person, day, sigla, horas);
     },
@@ -837,8 +990,27 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       id_tipo_personal_salud: formState.selectedTipo!,
       id_municipio: municipioId,
     };
-    dispatchThunk(fetchDownloadSchedule(params));
-  }, [dispatchThunk, formState, isFormValid, forceMunicipio]);
+    dispatchThunk(
+      fetchDownloadSchedule(
+        params,
+        schedulePdfFilename(
+          monthData?.tipo_personal_salud ?? "",
+          monthData?.municipio ?? "",
+          formState.selectedPeriodo!.anio,
+          MONTHS[monthIndex0] ?? "",
+        ),
+      ),
+    );
+  }, [
+    dispatchThunk,
+    formState,
+    isFormValid,
+    forceMunicipio,
+    monthData?.tipo_personal_salud,
+    monthData?.municipio,
+    MONTHS,
+    monthIndex0,
+  ]);
 
   const refetchMonthAfterEdit = useCallback(() => {
     if (!isFormValid) return;
@@ -979,6 +1151,10 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
               </DataCell>
             );
           })}
+          <SummaryCells
+            cellKey={`patients-sum-${person.id_usuario}`}
+            values={EMPTY_SUMMARY}
+          />
         </PatientsDataRow>
       );
     },
@@ -998,6 +1174,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   const renderPersonRows = useCallback(
     (person: PersonalDeSalud, isSupport = false) => {
       const dayBuckets = createDayBuckets(person.dias);
+      const personTotals = hourTotals.byPerson[person.id_usuario];
       const displayName = isSupport
         ? `${formatPersonName(person.nombre, person.apellidos)} (${t(
             "scheduleViewer.supportStaffBadge",
@@ -1055,6 +1232,14 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                 </DataCell>
               );
             })}
+            <SummaryCells
+              cellKey={`name-sum-${person.id_usuario}`}
+              values={[
+                personTotals?.programmed ?? 0,
+                personTotals?.novelty ?? 0,
+                personTotals?.total ?? 0,
+              ]}
+            />
           </tr>
 
           <HoursDataRow>
@@ -1075,6 +1260,10 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                 </DataCell>
               );
             })}
+            <SummaryCells
+              cellKey={`hours-sum-${person.id_usuario}`}
+              values={EMPTY_SUMMARY}
+            />
           </HoursDataRow>
 
           {showNovedades && (
@@ -1120,9 +1309,13 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                     </DataCell>
                   );
                 })}
+                <SummaryCells
+                  cellKey={`nov-type-sum-${person.id_usuario}`}
+                  values={EMPTY_SUMMARY}
+                />
               </NoveltyDataRow>
 
-              {/* === HORAS NOVEDADES (digitadas, admiten negativos) === */}
+              {/* === HORAS NOVEDADES (digitadas: coma y negativos) === */}
               <NoveltyDataRow $hours>
                 <StaffNameCell>
                   {t("scheduleViewer.hoursUpdates").toUpperCase()}
@@ -1144,6 +1337,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                         <InputField
                           type="text"
                           inputMode="decimal"
+                          $decimal
                           value={noveltyHoursByCell[key] ?? ""}
                           disabled={!canEditCell}
                           placeholder={!canEditCell ? "Seleccione sigla" : ""}
@@ -1161,11 +1355,15 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                           )}`}
                         />
                       ) : (
-                        formatNoveltyHours(backendHoras)
+                        formatSignedDecimal(backendHoras)
                       )}
                     </DataCell>
                   );
                 })}
+                <SummaryCells
+                  cellKey={`nov-hours-sum-${person.id_usuario}`}
+                  values={EMPTY_SUMMARY}
+                />
               </NoveltyDataRow>
             </>
           )}
@@ -1185,6 +1383,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       handleNoveltyHoursBlur,
       handleNoveltyHoursChange,
       handleNoveltyTypeChange,
+      hourTotals.byPerson,
       noveltyByCell,
       noveltyHoursByCell,
       renderPatientsRow,
@@ -1193,66 +1392,45 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     ],
   );
 
-  const renderTotalRow = useCallback(
-    () => (
-      <TotalDataRow>
-        <StaffNameCell>
-          {t("scheduleViewer.rowTotalHours").toUpperCase()}
-        </StaffNameCell>
-        {days.map((day) => {
-          const totalHours = allSchedulePeople.reduce((total, person) => {
-            const key = `${person.id_usuario}-${day}`;
-            const selectedSigla = attentionByCell[key] || "";
-            const horasFromType =
-              attentionMapBySigla.get(selectedSigla)?.horas ?? 0;
+  const renderTotalRows = useCallback(() => {
+    const rows: Array<{
+      key: string;
+      label: string;
+      dayValue: (_day: number) => number;
+      summary: Array<number | null>;
+    }> = [
+      {
+        key: "programmed",
+        label: t("scheduleViewer.totalProgramados"),
+        dayValue: (day) => hourTotals.byDay[day]?.programmed ?? 0,
+        summary: [hourTotals.programmed, null, null],
+      },
+      {
+        key: "novelty",
+        label: t("scheduleViewer.totalNovedades"),
+        dayValue: (day) => hourTotals.byDay[day]?.novelty ?? 0,
+        summary: [null, hourTotals.novelty, null],
+      },
+      {
+        key: "total",
+        label: t("scheduleViewer.total"),
+        dayValue: (day) => hourTotals.byDay[day]?.total ?? 0,
+        summary: [null, null, hourTotals.total],
+      },
+    ];
 
-            const buckets = createDayBuckets(person.dias);
-            const backendHoras = buckets[day]?.normal?.horas || 0;
-
-            const noveltySigla =
-              noveltyByCell[key] ??
-              (buckets[day]?.novedades || [])[0]?.tipo_atencion ??
-              "";
-            const typedNoveltyHours = noveltySigla
-              ? parseNoveltyHours(noveltyHoursByCell[key])
-              : 0;
-            const backendNoveltyHours = showNovedades
-              ? Number(
-                  (buckets[day]?.novedades || [])[0]?.horas ??
-                    sumNoveltyHours(buckets[day]?.novedades || []),
-                ) || 0
-              : 0;
-
-            const base = canEditTurnos ? horasFromType : backendHoras;
-            const novelty = showNovedades
-              ? canEditNoveltyDay(day)
-                ? typedNoveltyHours
-                : backendNoveltyHours
-              : 0;
-            return Math.round((total + base + novelty) * 100) / 100;
-          }, 0);
-
-          return (
-            <DataCell key={`total-${day}`} $center>
-              {totalHours}
-            </DataCell>
-          );
-        })}
+    return rows.map((row) => (
+      <TotalDataRow key={`total-row-${row.key}`}>
+        <StaffNameCell>{row.label.toUpperCase()}</StaffNameCell>
+        {days.map((day) => (
+          <DataCell key={`total-${row.key}-${day}`} $center>
+            {formatSignedDecimal(row.dayValue(day))}
+          </DataCell>
+        ))}
+        <SummaryCells cellKey={`total-sum-${row.key}`} values={row.summary} />
       </TotalDataRow>
-    ),
-    [
-      allSchedulePeople,
-      attentionByCell,
-      attentionMapBySigla,
-      canEditNoveltyDay,
-      canEditTurnos,
-      days,
-      noveltyByCell,
-      noveltyHoursByCell,
-      showNovedades,
-      t,
-    ],
-  );
+    ));
+  }, [days, hourTotals, t]);
 
   // ===== Main render =====
   if (!showTable) {
@@ -1341,7 +1519,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                 disabled={loading || !isFormValid}
                 aria-busy={loading}
               >
-                {loading ? (
+                {showLoading ? (
                   <LoadingSpinner />
                 ) : (
                   (t("scheduleViewer.select")?.toUpperCase() ?? "CONSULTAR")
@@ -1413,7 +1591,9 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
           {!hasScheduleData ? (
             <EmptyState>
               {loading ? (
-                <LoadingSpinner />
+                showLoading ? (
+                  <LoadingSpinner />
+                ) : null
               ) : (
                 <>
                   <EmptyStateTitle>
@@ -1482,14 +1662,14 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                 )}
               </TableControls>
 
-              {editable && !isFutureSelectedMonth && (
+              {editable && !canEditTurnos && (
                 <EmptyStateText style={{ margin: "0 0 0.75rem" }}>
                   {t("scheduleViewer.turnosReadOnlyHint")}
                 </EmptyStateText>
               )}
 
               <TableContainer>
-                {loading && (
+                {showLoading && (
                   <LoadingOverlay>
                     <LoadingSpinner />
                   </LoadingOverlay>
@@ -1507,6 +1687,15 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                           </div>
                         </HeaderCell>
                       ))}
+                      <HeaderCell $summary>
+                        {t("scheduleViewer.totalProgramados").toUpperCase()}
+                      </HeaderCell>
+                      <HeaderCell $summary>
+                        {t("scheduleViewer.totalNovedades").toUpperCase()}
+                      </HeaderCell>
+                      <HeaderCell $summary>
+                        {t("scheduleViewer.total").toUpperCase()}
+                      </HeaderCell>
                     </tr>
                   </TableHead>
 
@@ -1516,6 +1705,10 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                       {days.map((day) => (
                         <DataCell key={`m-${day}`} />
                       ))}
+                      <SummaryCells
+                        cellKey="month-sum"
+                        values={EMPTY_SUMMARY}
+                      />
                     </tr>
 
                     {(monthData?.personal_de_salud || []).map((person) =>
@@ -1525,7 +1718,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                       renderPersonRows(person, true),
                     )}
 
-                    {renderTotalRow()}
+                    {renderTotalRows()}
                   </TableBody>
                 </DataTable>
               </TableContainer>

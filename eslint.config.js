@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import globals from "globals";
 import { configs as tsConfigs, parser as tsParser } from "typescript-eslint";
 import { FlatCompat } from "@eslint/eslintrc";
 import path from "node:path";
@@ -77,6 +78,16 @@ export default [
       "react/react-in-jsx-scope": "off",
       "react/prop-types": "off",
     },
+  },
+
+  // Pruebas de navegador ejecutadas desde Node con CommonJS.
+  {
+    files: ["scripts/**/*.cjs"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: { ...globals.node, ...globals.browser },
+    },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
   },
 
   // Override para tu worker

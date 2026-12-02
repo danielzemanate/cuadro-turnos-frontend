@@ -46,12 +46,14 @@
     "tableHeader": "Turnos Médicos {{site}}",
     "columnProfessional": "Profesional",
     "rowHours": "N° De Horas",
-    "rowTotalHours": "Total Horas",
+    "totalProgramados": "Total programados",
+    "totalNovedades": "Total novedades",
+    "total": "Total",
     "csvFilename": "turnos_{{month}}_{{year}}.csv",
     "hoursUpdates": "Horas Novedades",
     "noDataTitle": "Sin datos para este mes",
     "noDataDescription": "No hay un cuadro de turnos registrado para este mes para el personal de {{tipoPersonal}} en el municipio de {{municipio}}.",
-    "turnosReadOnlyHint": "Este mes no admite edición de turnos: solo se pueden editar los turnos de meses posteriores al actual. Para el mes en curso utiliza las novedades.",
+    "turnosReadOnlyHint": "Los turnos de este mes están en solo lectura. El mes en curso se puede editar hasta el día 10; después se registran por novedades, salvo un permiso especial vigente.",
     "months": [
       "ENERO",
       "FEBRERO",
@@ -69,6 +71,13 @@
     "totalPatientsTreated": "Total pacientes atendidos",
     "siauTypes": "Tipos de SIAU",
     "siauSectionTitle": "SIAU – Tipos",
+    "siau": {
+      "totalTurnos": "N° TOTAL DE TURNOS",
+      "medicosCe": "N° TOTAL DE MÉDICO GENERAL ASIGNADOS A C.E",
+      "citasOfertadas": "N° DE CITAS OFERTADAS SEGÚN MÉDICOS ASIGNADOS A C.E EN EL DÍA",
+      "tasaEficiencia": "TASA DE EFICIENCIA DE LA UTILIZACIÓN DE CITAS (%)",
+      "indicadorDemanda": "INDICADOR DEMANDA INSATISFECHA (%)"
+    },
     "healthPersonnelType": "Tipo personal de salud",
     "closeSupportStaff": "Cerrar personal de apoyo",
     "supportStaffTitle": "Personal de apoyo",
@@ -77,7 +86,6 @@
       "title": "Personal de apoyo",
       "tabCreate": "Agregar personal asistencial",
       "tabChange": "Cambiar personal asistencial",
-
       "selectedMonthId": "Mes seleccionado (ID)",
       "selectedTypeId": "Tipo seleccionado (ID)",
       "isSupportLabel": "¿Es apoyo?",
@@ -123,7 +131,8 @@
     "updateSuccess": "Actualización Correcta",
     "createSuccess": "Creación Correcta",
     "deleteSuccess": "Eliminación Correcta",
-    "requestSuccess": "Solicitud éxitosa"
+    "requestSuccess": "Solicitud éxitosa",
+    "missingFilters": "Por favor completa todos los filtros."
   },
   "common": {
     "select": "Seleccionar",
@@ -153,18 +162,18 @@
   },
   "usersConfig": {
     "selectCoordinator": {
-      "title": "Seleccionar coordinador",
-      "subtitle": "Por favor seleccione el coordinador autorizado para permisos especiales",
+      "title": "Permisos especiales",
+      "subtitle": "Elige el coordinador que podrá editar turnos fuera de la ventana normal.",
       "aria": "Seleccionar coordinador",
       "result": "Coordinador seleccionado:"
     },
     "permitForm": {
-      "title": "Permiso especial",
-      "subtitle": "Complete los siguientes campos:",
-      "until": "Hasta",
+      "title": "Nuevo permiso especial",
+      "subtitle": "Define hasta cuándo aplica y a qué cuadro. Opcionalmente márcalo como novedad.",
+      "until": "Vigente hasta",
       "sheet": "Cuadro (mes)",
-      "changeType": "¿Es novedad?",
-      "novedadLabel": "Marcar como novedad"
+      "changeType": "Tipo de permiso",
+      "novedadLabel": "Es permiso de novedades"
     }
   },
   "administration": {
@@ -175,7 +184,6 @@
       "tiposAtencion": "Tipos de atención",
       "tiposPersonal": "Tipos de personal de salud"
     },
-
     "roles": {
       "title": "Roles",
       "new": "Nuevo rol",
@@ -232,7 +240,6 @@
           "serviceProvision": "Prestación de servicios",
           "indefiniteTerm": "Término indefinido"
         },
-
         "fields": {
           "contractType": "Tipo de Contrato",
           "contractNumber": "Número de Contrato",
@@ -240,7 +247,6 @@
           "startDate": "Fecha de Inicio",
           "endDate": "Fecha de Fin"
         },
-
         "placeholders": {
           "contractNumber": "Ej. 1234",
           "monthlySalary": "Ej. 3000000"
@@ -311,7 +317,6 @@
         "deleteQuestion": "¿Deseas eliminar este tipo de atención?"
       }
     },
-
     "personalTypes": {
       "title": "Tipos de personal de salud",
       "new": "Nuevo tipo",
@@ -334,7 +339,6 @@
         "deleteQuestion": "¿Deseas eliminar este tipo de personal?"
       }
     },
-
     "datatable": {
       "actions": "Acciones",
       "edit": "Editar",
@@ -377,18 +381,24 @@
   "reports": {
     "title": "Centro de informes",
     "subtitle": "Consulta la actividad del personal, compara períodos y municipios, y descarga informes con el detalle de sus cálculos.",
-    "eyebrow": "Análisis y seguimiento",
     "type": "Tipo de informe",
     "subtype": "Qué quieres analizar",
+    "consult": "Ver vista previa",
+    "downloadPdf": "Descargar PDF",
+    "actionsHint": "Al ver la vista previa la pantalla baja al resultado. Si solo necesitas el archivo, pulsa Descargar PDF.",
+    "backToFilters": "Volver a filtros",
+    "unavailable": "No disponible",
+    "unavailableShort": "no disponible",
+    "noData": "No hay registros de actividad para estos filtros.",
+    "methodology": "Fuentes, fórmulas y criterios de cálculo",
+    "eyebrow": "Análisis y seguimiento",
     "filters": "Configura tu informe",
     "preview": "Consultar informe",
-    "downloadPdf": "Descargar PDF",
     "downloading": "Preparando PDF…",
     "generating": "Consultando información…",
     "generatingHelp": "Estamos reuniendo los registros y calculando los indicadores del período seleccionado.",
     "loadingCatalog": "Cargando informes…",
     "requestError": "No fue posible obtener el informe. Comprueba la conexión e inténtalo de nuevo.",
-    "unavailable": "No disponible",
     "retry": "Reintentar",
     "noPeriods": "No hay períodos registrados",
     "allMunicipalities": "Este comparativo incluye todos los municipios con cuadros del período seleccionado.",
@@ -400,8 +410,17 @@
     "rowCount": "{{from}}–{{to}} de {{total}} filas",
     "previous": "Página anterior",
     "next": "Página siguiente",
-    "methodology": "Fuentes, fórmulas y criterios de cálculo",
     "generatedAt": "Consultado el {{date}} (hora de Colombia)."
+  },
+  "scheduleProgress": {
+    "title": "Avance de cuadros",
+    "subtitle": "Periodo: {{period}}",
+    "noPeriod": "sin periodo",
+    "totalPct": "Avance total",
+    "filledCells": "Casillas diligenciadas",
+    "assignedStaff": "Personal asignado",
+    "empty": "No hay datos de avance para mostrar.",
+    "noSchedule": "Sin cuadro"
   },
   "appointments": {
     "title": "Citas programadas",
@@ -524,6 +543,103 @@
         "name": "NUEVA EPS",
         "hint": "Usuarios para verificación de datos"
       }
+    }
+  },
+  "vacations": {
+    "personal": {
+      "listTitle": "Mis solicitudes"
+    },
+    "admin": {
+      "listTitle": "Solicitudes de vacaciones"
+    },
+    "context": {
+      "missing": "Tu perfil no tiene municipio o tipo de personal de salud. No es posible registrar la solicitud hasta completar esos datos."
+    },
+    "filters": {
+      "municipality": "Municipio",
+      "staffType": "Tipo de personal",
+      "user": "Usuario",
+      "userHint": "El filtro de usuario se habilita al elegir municipio y tipo de personal.",
+      "userHintLocked": "El filtro de usuario se habilita al elegir el tipo de personal.",
+      "status": "Estado",
+      "dateFrom": "Desde",
+      "dateTo": "Hasta"
+    },
+    "columns": {
+      "user": "Usuario",
+      "municipality": "Municipio",
+      "staffType": "Tipo de personal",
+      "start": "Fecha inicio",
+      "end": "Fecha fin",
+      "days": "Días",
+      "status": "Estado",
+      "observation": "Observación",
+      "createdAt": "Fecha de solicitud",
+      "resolvedAt": "Fecha de resolución",
+      "resolvedBy": "Resuelto por"
+    },
+    "status": {
+      "PENDIENTE": "Pendiente",
+      "APROBADA": "Aprobada",
+      "RECHAZADA": "Rechazada"
+    },
+    "level": {
+      "SIN_PERSONAL": "Sin personal",
+      "SIN_ALERTA": "Sin alerta",
+      "ADVERTENCIA": "Advertencia",
+      "ALTO": "Alto"
+    },
+    "actions": {
+      "view": "Ver detalle",
+      "new": "Nueva solicitud",
+      "submit": "Registrar",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "close": "Cerrar"
+    },
+    "empty": "No hay solicitudes para los filtros actuales.",
+    "create": {
+      "title": "Nueva solicitud de vacaciones",
+      "start": "Fecha de inicio",
+      "end": "Fecha de finalización",
+      "observation": "Observación",
+      "success": "Solicitud de vacaciones registrada"
+    },
+    "detail": {
+      "title": "Solicitud #{{id}}",
+      "resolutionNote": "Observación de resolución",
+      "updatedAt": "Actualizada",
+      "resolvedById": "Usuario #{{id}}"
+    },
+    "resolve": {
+      "approveTitle": "Aprobar solicitud",
+      "rejectTitle": "Rechazar solicitud",
+      "approveHint": "Puedes dejar una observación. La solicitud aprobada no se puede volver a resolver.",
+      "rejectHint": "El rechazo requiere un motivo. La solicitud rechazada no se puede volver a resolver.",
+      "note": "Observación de resolución",
+      "approved": "Solicitud aprobada",
+      "rejected": "Solicitud rechazada"
+    },
+    "alerts": {
+      "title": "Alertas de disponibilidad ({{count}})",
+      "open": "Ver {{count}} alertas de disponibilidad",
+      "empty": "No hay alertas de concentración de vacaciones.",
+      "range": "Rango",
+      "totalStaff": "Total de personal",
+      "maxAbsent": "Máximo ausente",
+      "maxPercent": "Porcentaje máximo",
+      "peakDate": "Fecha de mayor riesgo",
+      "criticalDays": "Días críticos",
+      "noCriticalDays": "Sin días críticos en el rango.",
+      "involved": "Solicitudes involucradas",
+      "noRequests": "Ninguna solicitud involucrada."
+    },
+    "errors": {
+      "datesRequired": "La fecha de inicio y la fecha de fin son obligatorias.",
+      "endBeforeStart": "La fecha fin no puede ser anterior a la fecha de inicio.",
+      "maxDays": "El rango debe tener entre 1 y {{days}} días.",
+      "observationLength": "La observación no puede superar {{max}} caracteres.",
+      "rejectionRequired": "El rechazo requiere un motivo."
     }
   }
 }

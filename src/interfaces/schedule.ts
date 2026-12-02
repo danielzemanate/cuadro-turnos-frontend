@@ -40,6 +40,11 @@ export interface Dia {
 
 export interface IOptionsResponse {
   periodos: Periodo[];
+  /**
+   * Meses con permiso especial vigente del usuario.
+   * Solo lo envía `opciones-editables`. Vacío en la vista de solo lectura.
+   */
+  periodos_permiso?: Periodo[];
   tipos_personal_salud: TipoPersonalSalud[];
   municipios: Municipio[];
 }
@@ -160,4 +165,34 @@ export interface IChangeSupportStaff {
   dia_entrada: number;
   es_apoyo: boolean;
   id_tipo_personal_salud: number;
+}
+
+export interface IConteoDiligenciamiento {
+  personal_asignado: number;
+  casillas_posibles: number;
+  casillas_diligenciadas: number;
+  casillas_sin_tipo: number;
+  porcentaje_diligenciado: number | null;
+}
+
+export interface IAvanceCuadro extends IConteoDiligenciamiento {
+  id_cuadro_mes: number;
+  id_municipio: number;
+  municipio: string;
+  id_tipo_personal_salud: number;
+  tipo_personal_salud: string;
+}
+
+export interface IAvanceDiligenciamiento {
+  anio: number | null;
+  mes: number | null;
+  totales: IConteoDiligenciamiento;
+  cuadros: IAvanceCuadro[];
+}
+
+export interface IAvanceDiligenciamientoParams {
+  anio?: number;
+  mes?: number;
+  id_municipio?: number;
+  id_tipo_personal_salud?: number;
 }

@@ -14,6 +14,8 @@ import {
   IDataAddUnmetDemand,
   IChangeSupportStaff,
   ICreateSupportStaff,
+  IAvanceDiligenciamiento,
+  IAvanceDiligenciamientoParams,
 } from "../../interfaces/schedule";
 import {
   setLoading,
@@ -485,3 +487,29 @@ export const clearAttentionTypes = () => ({
 export const clearSiauTypes = () => ({
   type: constants.scheduleClearSiauTypes,
 });
+
+/**
+ * Avance de diligenciamiento de cuadros. Retorna datos sin guardar en el store.
+ */
+export const fetchScheduleProgress = (
+  params?: IAvanceDiligenciamientoParams,
+): ThunkResult<Promise<IAvanceDiligenciamiento | null>> => {
+  return async (dispatch) => {
+    dispatch(setLoading(true));
+    try {
+      const response = await ScheduleService.getScheduleProgress(params);
+      if (response.status === 200) {
+        return response.data as IAvanceDiligenciamiento;
+      }
+      return null;
+    } catch (error) {
+      dispatch(setOpenToast(true));
+      dispatch(setVariantToast("error"));
+      dispatch(setMessageToast(t("alerts.genericError")));
+      console.log((error as Error)?.message || error);
+      return null;
+    } finally {
+      dispatch(setLoading(false));
+    }
+  };
+};

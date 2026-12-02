@@ -6,7 +6,7 @@ Guía de arquitectura para agentes de IA que trabajen en este repositorio. Lee e
 
 SPA de **gestión de cuadros de turnos** para la E.S.E. Suroccidente. Permite visualizar/editar turnos y novedades, registrar pacientes y demanda SIAU, generar reportes PDF, administrar catálogos/usuarios, otorgar permisos especiales de edición y gestionar **citas** (agenda, alta, cancelación y reprogramación) contra un backend aparte.
 
-**Stack:** React 19 · TypeScript · Vite 7 · Redux Toolkit + redux-thunk + redux-persist · styled-components · react-router-dom 7 · axios · Formik · i18next · lucide-react.
+**Stack:** React 19 · TypeScript · Vite 7 · Redux Toolkit + redux-thunk + redux-persist · styled-components · react-router-dom 7 · axios · Formik · i18next · lucide-react · recharts (solo informes).
 
 **Puerto dev:** `3000` (`npm run dev`).
 
@@ -120,7 +120,9 @@ Actividad que **reinicia** el contador (antes del modal): mouse (mover o clic), 
 
 ### Auth HTTP — importante
 
-El `access_token` **no se adjunta** como `Authorization: Bearer` en las peticiones. El interceptor solo pone el header estático `api: VITE_APP_API_KEY`. No “corrijas” esto sin confirmar cómo autentica el backend.
+El interceptor solo pone el header estático `api: VITE_APP_API_KEY`. El resto de módulos **no** envían `Authorization: Bearer`.
+
+**Excepción — Cargue de archivos y Vacaciones:** `validar` / `confirmar` y todo `api/vacaciones/*` mandan `Authorization: Bearer {access_token}` (el JWT del login). Sin eso la API responde `401`. No adjuntes Bearer al resto de peticiones sin confirmar con backend.
 
 ### Endpoints auth
 
@@ -164,8 +166,11 @@ Esta es la **fuente de verdad** de paths, roles y componentes del menú.
 | 6 | Administración | `/dashboard/administracion` | 6,8,11,13 | `Administration` |
 | 7 | Citas | `/dashboard/citas` | 4,5,8,11 | `Appointments` |
 | 8 | Cargue de archivos | `/dashboard/cargue-archivos` | 8,11 | `FileUpload` |
+| 9 | Vacaciones | `/dashboard/vacaciones` | 2 | `Vacations` con `mode="personal"` |
+| 10 | Gestión de Vacaciones | `/dashboard/gestion-vacaciones` | 6,7,8,11 | `Vacations` con `mode="admin"` |
+| 11 | Avance de cuadros | `/dashboard/avance-cuadros` | 1,6,7,8,10,11 (`SCHEDULE_PROGRESS_ROLES`) | `ScheduleProgress` |
 
-Helpers de permisos: `utils/permissions.ts` → `filterModulesByRole`, `hasPermission`, `getModuleByPath`, `hasIngenieroAccess` (Ingeniero **o** Subgerencia administrativa).
+Helpers de permisos: `utils/permissions.ts` → `filterModulesByRole`, `hasPermission`, `getModuleByPath`, `hasIngenieroAccess` (Ingeniero **o** Subgerencia administrativa), `SCHEDULE_PROGRESS_ROLES` / `canViewScheduleProgress` (roles 1, 6, 7, 8, 10, 11; módulo Avance de cuadros).
 
 **Subgerencia administrativa (8) = mismos permisos de UI que Ingeniero (11).** Usar `hasIngenieroAccess(roleId)` en checks de componente; no duplicar el `=== INGENIERO` suelto.
 
@@ -235,6 +240,8 @@ Algunos thunks **retornan datos sin guardar en el store** (el componente los usa
 
 Casi todos los thunks usan el slice `helpers` para loading/toast. El componente `Toast` lee ese slice y se auto-cierra a los 6s.
 
+El spinner de lista y el overlay del cuadro pasan por `useDelayedLoading` (`LOADING_SHOW_DELAY_MS` = 300). Solo se pintan si `helpers.loading` sigue en true pasado ese tiempo. Los botones se deshabilitan al instante. Una respuesta rápida actualiza la tabla sin velo.
+
 ---
 
 ## Capa HTTP
@@ -265,7 +272,7 @@ Base: `${import.meta.env.VITE_APP_BACK_ESE}`
 | Función | Método | Path |
 |---|---|---|
 | `getOptions` | GET | `api/cuadros/opciones` |
-| `getEditableOptions` | GET | `api/cuadros/opciones-editables` |
+| `getEditableOptions` | GET | `api/cuadros/opciones-editables` (incluye `periodos_permiso`: meses con permiso especial vigente) |
 | `getSchedulesByMonth` | GET | `api/cuadros/cuadros-mes` |
 | `getAttentionTypes` | GET | `api/cuadros/tipos-atencion` |
 | `getEditScheduleDay` | POST | `api/cuadros/editar-dia` |
@@ -277,11 +284,14 @@ Base: `${import.meta.env.VITE_APP_BACK_ESE}`
 | `postUnmetDemand` | POST | `api/reportes/demanda-insatisfecha` |
 | `postCreateSupportStaff` | POST | `api/cuadros/agregar-personal` |
 | `postChangeSupportStaff` | POST | `api/cuadros/cambiar-personal` |
+| `getScheduleProgress` | GET | `api/cuadros/avance-diligenciamiento` (`anio`+`mes` juntos u omitidos; `id_municipio` / `id_tipo_personal_salud` opcionales) |
 
 ### Reports — `services/reports/reports.service.ts`
 
-- Catálogo: `api/reportes/tipo-reporte`, `api/reportes/subtipo-reporte`
-- PDFs (`responseType: "blob"`): `reporte/registro-pacientes.pdf`, `reporte/mensual-detallado.pdf`, `reporte/comparativo-anual.pdf`, `reporte/costo-detallado.pdf`, `reporte/costo-comparativo-mensual.pdf`, `reporte/costo-comparativo-anual.pdf`
+- Catálogo: `GET api/reportes/reporte/disponibles` (21 combinaciones; 18 disponibles; Oportunidad con `disponible: false` + `motivo`)
+- Vista previa: `GET api/reportes/reporte/datos` (JSON: indicadores, secciones, gráficas, advertencias, metodología)
+- PDF: `GET api/reportes/reporte/generar.pdf` (`responseType: "blob"`). Params: `id_tipo_reporte`, `id_subtipo_reporte`, `anio`, `id_tipo_personal_salud`; `mes` si `requiere_mes`; `id_municipio` si `requiere_municipio` (el comparativo mensual rechaza municipio)
+- Las 7 URLs PDF legacy del back siguen existiendo; el front ya no las usa
 
 ### Administration — `services/administration/administration.service.ts`
 
@@ -297,7 +307,7 @@ Módulo INGENIERO (11) y SUBGERENCIA_ADMINISTRATIVA (8). UI: `components/FileUpl
 
 Flujo: elegir origen → subir CSV → **Validar** (habilitado al haber archivo) → si `valido` y sin errores bloqueantes se habilita **Cargar**.
 
-Base: `{VITE_APP_BACK_ESE}`. Timeout de estas llamadas: 180 s (`FILE_UPLOAD_VALIDATE_TIMEOUT_MS`).
+Base: `{VITE_APP_BACK_ESE}`. Timeout de estas llamadas: 180 s (`FILE_UPLOAD_VALIDATE_TIMEOUT_MS`). Ambas llevan `Authorization: Bearer {access_token}` del slice `user` (la API responde `AUTENTICACION_REQUERIDA` si falta).
 
 | Paso | Método | Path | Body |
 |---|---|---|---|
@@ -305,6 +315,21 @@ Base: `{VITE_APP_BACK_ESE}`. Timeout de estas llamadas: 180 s (`FILE_UPLOAD_VALI
 | Cargar | POST JSON | `api/pacientes-activos/cargas/{carga_id}/confirmar` | `{ token_confirmacion, confirmar_reemplazo: true }` |
 
 Si cambian archivo u origen, se limpia la validación y Cargar vuelve a deshabilitarse.
+
+### Vacaciones — `services/vacations/vacations.service.ts`
+
+Base `{VITE_APP_BACK_ESE}`. Todas las llamadas llevan `Authorization: Bearer {access_token}`. Lista en estado local (no hay slice). Resolver es **PATCH** `/api/vacaciones/{id}/resolver` (el backend no expone POST).
+
+| Función | Método | Path |
+|---|---|---|
+| `getOptions` | GET | `api/vacaciones/opciones` |
+| `getVacations` | GET | `api/vacaciones` (`page` / `page_size`, máx. 100) |
+| `getVacation` | GET | `api/vacaciones/{id}` |
+| `createVacation` | POST | `api/vacaciones` |
+| `resolveVacation` | PATCH | `api/vacaciones/{id}/resolver` |
+| `getAlerts` | GET | `api/vacaciones/alertas` |
+
+Personal de salud (rol 2) solo ve las suyas (`id_usuario` del perfil) y crea con `id_municipio` / `id_tipo_personal_salud` del usuario. Gestión (roles 6, 7, 8 y 11) lista, filtra, aprueba/rechaza si `opciones.puede_resolver`. Quien ya tiene municipio no ve ese filtro: la consulta y las alertas van con su `id_municipio`. Las alertas se piden todas (`page_size` 100, páginas siguientes) y se muestran en un modal. El rechazo exige observación. El filtro de usuario usa `POST auth/usuarios/search` (sin Bearer) cuando ya hay municipio y tipo. El listado trae `nombre_usuario` del solicitante y solo `id_resuelto_por` de quien resolvió: la columna y el detalle pintan `Usuario #{id}` (`vacations.detail.resolvedById`). No hay nombre del resolutor en el contrato.
 
 ### Appointments (Citas) — `services/appointments/appointments.service.ts`
 
@@ -361,9 +386,13 @@ Filtro de estado: `PENDIENTE` | `CONFIRMADA` | `CANCELADA` | `ATENDIDA` (sin `NO
 
 ### Dashboard (`components/Dashboard/Dashboard.tsx`)
 
-- En `/dashboard`: grilla de módulos filtrados por rol.
+- En `/dashboard`: grilla de módulos filtrados por rol (sin bloque de avance encima).
 - En rutas hijas: breadcrumb (`Inicio › {módulo}`) + `<Outlet />`. Clic en **Inicio** limpia `schedule.monthData` / `schedule.options` y vuelve al home.
 - Al volver al home limpia `schedule.monthData` y `schedule.options` para no arrastrar datos entre módulos.
+
+### Avance de cuadros (`components/ScheduleProgress/ScheduleProgress.tsx`)
+
+Módulo `/dashboard/avance-cuadros` (`allowedRoles` = `SCHEDULE_PROGRESS_ROLES`: 1, 6, 7, 8, 10, 11). Coordinador fuerza `id_municipio` al suyo; el resto ve todos. Llama `GET api/cuadros/avance-diligenciamiento` (estado local; opciones de periodo/tipo también locales). KPI total + barras por municipio (agrupa `cuadros[]`; % = diligenciadas/posibles; sin fila → “Sin cuadro”). Semáforo (misma familia de colores que pacientes): &lt;50 % rojo, 50–79 % amarillo, ≥80 % verde. Una casilla = persona-día del cuadro base con tipo de atención (sin novedades).
 
 ### ScheduleViewer (`components/ScheduleViewer/ScheduleViewer.tsx`)
 
@@ -374,7 +403,7 @@ Componente monolítico (~1360 líneas) que sirve **vista y edición**:
 - Roles `COORDINADOR` / `PERSONAL_SALUD`: municipio forzado al del usuario.
 - Rol **PERSONAL_SALUD (2)** en Visualización: ve toggles de novedades y total pacientes **solo lectura** (no edita); **no** ve tipos de SIAU.
 - Flags de capacidad (calculados por rol):
-  - `canManagePatients`: COORDINADOR (1), DILIGENCIADOR (3) o `hasIngenieroAccess` (11 u 8)
+  - `canManagePatients`: COORDINADOR (1), DILIGENCIADOR (3) o `hasIngenieroAccess` (11 u 8). En Visualización el diligenciador edita meses pasados y el mes en curso hasta hoy (`canEditPatientsDay`); los demás roles de este flag solo el mes anterior en la ventana de gracia
   - `canManageSiau`: COORDINADOR_SIAU (4), SIAU (5) o `hasIngenieroAccess` — solo en modo viewer
   - Personal de apoyo: ADMINISTRADOR (6) o `hasIngenieroAccess`, solo en modo editable
   - Toggle y tabla SIAU: solo si el tipo de personal seleccionado es **Médico** (`PersonalTypesDatabase.MEDICO` = 1) y el rol del usuario **no** es PERSONAL_SALUD
@@ -383,11 +412,11 @@ Componente monolítico (~1360 líneas) que sirve **vista y edición**:
 
 Edición de celdas → `editScheduleDay` con `IDataEditScheduleData`. Una sola novedad por día/persona; sigla obligatoria.
 
-**Edición de turnos solo en meses futuros:** en **Editar Turnos y Novedades** la fila de siglas (turnos) solo es editable si el mes/año seleccionado es **posterior** al mes calendario actual (`canEditTurnos = editable && isFutureSelectedMonth`, comparando `anio*12 + mes`). El mes en curso y los anteriores muestran los turnos en solo lectura (texto del backend) y aparece `scheduleViewer.turnosReadOnlyHint`. Cuando llega el 1.° del mes que antes era futuro, ese mes deja de ser editable automáticamente. Para el mes en curso se usan las **novedades**. `handleAttentionChange` y `TOTAL HORAS` respetan `canEditTurnos`.
+**Edición de turnos** (`canEditTurnos`, comparando `anio*12 + mes`): en **Editar Turnos y Novedades** la fila de siglas es editable si el mes seleccionado es **posterior** al mes calendario actual, si es el **mes en curso** y hoy es día `1..CURRENT_MONTH_TURNOS_EDIT_THROUGH_DAY` (**10** inclusive), o si ese año/mes está en `opciones-editables.periodos_permiso` (permiso especial vigente del usuario, también después del día 10 y en meses que ya no entran por la ventana normal). Si no se cumple, las celdas muestran el texto del backend y aparece `scheduleViewer.turnosReadOnlyHint`. Antes el mes en curso quedaba bloqueado desde el día 1. Las **novedades** del mes en curso siguen aparte. `handleAttentionChange` y las columnas de totales respetan `canEditTurnos`.
 
 **Intervalo CE (solo Editar Turnos + tipo personal Médico):** al elegir la sigla **CE** en la celda normal (no novedad), se abre un modal de horario (`FormScheduleDayInterval`) **antes** de persistir. CEC y CED se guardan como cualquier otra sigla, sin modal. Se pueden agregar varios intervalos (“Agregar intervalo”) en formato **12 h AM/PM**. Horas **exactas** (`INTERVAL_REQUIRED_HOURS`): **CE = 8 h** (ni más ni menos). Cada intervalo: fin > inicio; el siguiente **no puede empezar antes** del fin del anterior (si el primero termina a las 11:00 AM, el siguiente empieza ≥ 11:00 AM). Si no cumple, Guardar queda deshabilitado. Flujo: `editScheduleDayWithInterval` → `POST editar-dia` → `id_cuadro_dia` → `POST editar-dia-intervalo` con `intervalos[]` (`HH:MM:SS.0000`, `activo: true`). Cancelar revierte la sigla. Helpers: `ScheduleIntervalHelper.ts`; constantes: `INTERVAL_REQUIRED_SIGLAS`, `requiresScheduleInterval`.
 
-Descarga PDF del cuadro: solo en modo viewer → `fetchDownloadSchedule`.
+Descarga del cuadro: solo en modo viewer, un botón PDF → `fetchDownloadSchedule`. El archivo se llama `cuadro_turnos_{tipo}_{mes}_{año}_{municipio}.pdf` (el navegador no lee `Content-Disposition` si CORS no lo expone, por eso el nombre se arma en el cliente con `schedulePdfFilename`).
 
 #### Estado "sin datos"
 
@@ -405,15 +434,18 @@ Cuando el toggle **Novedades** está activo se pintan dos filas por persona:
 | Fila | Comportamiento |
 |---|---|
 | `TIPO DE ATENCION *` | Select de sigla. Obligatoria: sin sigla no se envía nada y la fila de horas queda deshabilitada. |
-| `HORAS NOVEDADES` | Input **digitado a mano** (estado `noveltyHoursByCell`). **Admite negativos** para restar horas del total. No se calcula desde `horas` del tipo de atención. |
+| `HORAS NOVEDADES` | Input **digitado a mano** (estado `noveltyHoursByCell`). **Admite decimales con coma y negativos** para restar horas del total (hasta 2 decimales, como `NUMERIC(12,2)`). No se calcula desde `horas` del tipo de atención. |
 
-- Las horas se sanean con `sanitizeSignedInt` (solo dígitos y un `-` inicial) y se parsean con `parseSignedInt` (vacío → `0`).
+- Las horas se sanean con `sanitizeSignedDecimal` (coma o punto, hasta 2 decimales, un `-` inicial) y se parsean con `parseSignedDecimal` (vacío o incompleto → `0`). Al mostrar, `formatSignedDecimal` usa coma (`0,5`, `-0,25`). Al guardar se envía el número ya redondeado.
 - `submitNovelty` centraliza el envío a `editScheduleDay`: lo llaman el cambio de sigla y el blur de horas.
 - **No existe fila de “Justificación Novedades”** en el cuadro. El campo `justificacion` sigue en el backend y se **reenvía tal cual** desde `submitNovelty` para no borrar lo guardado.
 - En **Visualización Turnos**, el toggle de novedades se muestra (cualquier mes). Las celdas son solo lectura **excepto** el **mes anterior** durante los primeros `PREVIOUS_MONTH_EDIT_GRACE_DAYS` días del mes en curso (hoy = 5): en esa ventana **todos** los días del mes anterior son editables (el mes anterior no aparece en opciones-editables).
 - En **Editar Turnos y Novedades**, el toggle de novedades solo aparece para el mes calendario actual. Se pueden editar los días desde el 1 hasta la fecha actual (`day <= todayDay`); los días posteriores se muestran en modo lectura. Para meses futuros el toggle no se renderiza y `showNovedades` se fuerza a `false`.
 - `canEditNoveltyDay` / `canShowNoveltyToggle` centralizan esas reglas. Los handlers también lo validan antes de modificar estado o llamar al backend.
-- La fila `TOTAL HORAS` usa las horas digitadas cuando `canEditNoveltyDay(day)` es verdadero (por eso los negativos restan); en días de solo lectura usa las horas del backend.
+- Al final de los días hay tres columnas: **Total programados**, **Total novedades** y **Total**. Los tres números van en la fila del nombre de cada persona (salud y apoyo) y suman el mes. El resto de filas de esa persona deja esas celdas vacías.
+- Al pie hay tres filas, siempre visibles (también con el toggle de novedades apagado): **Total programados**, **Total novedades** y **Total**. Cada una suma, por día, a todo el personal de la tabla. La suma del mes queda en la columna del mismo nombre. La columna Total de la fila Total es el total del cuadro.
+- Esas sumas usan lo mismo que la celda: si `canEditTurnos`, las horas de la sigla elegida; si no, las horas guardadas. La novedad sin sigla aporta 0. Si `canEditNoveltyDay`, entra lo digitado (coma, negativos y hasta 2 decimales); si no, lo guardado. Se muestra con coma.
+- Esos totales de la pantalla incluyen personal de salud y de apoyo. El PDF lo arma el backend y solo lista `personal_de_salud`, así que el total del archivo puede ser menor.
 
 #### Total pacientes atendidos
 
@@ -422,14 +454,14 @@ Visible en **Visualización Turnos** y en **Editar Turnos y Novedades**.
 | Concern | Visualización (`editable=false`) | Editar Turnos (`editable=true`) |
 |---|---|---|
 | Mostrar toggle | Siempre (`canShowPatientsToggle`) | Solo mes calendario actual; en otros meses se oculta y `showPacientes` se fuerza a `false` |
-| Editar celda | Solo mes anterior si hoy ≤ `PREVIOUS_MONTH_EDIT_GRACE_DAYS` (5): todos los días. Resto: solo lectura | Mes actual: `day <= todayDay`. Otros meses: no |
-| Quién edita | Además del día, rol `canManagePatients`: COORDINADOR (1), DILIGENCIADOR (3) o Ingeniero/Subgerencia (11/8) | Igual: rol `canManagePatients` |
+| Editar celda | Coordinador e Ingeniero/Subgerencia: solo mes anterior si hoy ≤ `PREVIOUS_MONTH_EDIT_GRACE_DAYS` (5), todos los días. Diligenciador (3): cualquier mes pasado (todos los días) y el mes en curso con `day <= todayDay`. Mes futuro: solo lectura | Mes actual: `day <= todayDay`. Otros meses: no |
+| Quién edita | Además del día, rol `canManagePatients`: COORDINADOR (1), DILIGENCIADOR (3) o Ingeniero/Subgerencia (11/8). La ventana amplia (meses pasados + mes en curso hasta hoy) es solo del diligenciador, porque no tiene el módulo de edición | Igual: rol `canManagePatients` |
 
 - Fila: una por persona con label `scheduleViewer.totalPatientsTreated`; input numérico (semáforo vía `PatientsColor`) solo si `canManagePatients && canEditPatientsDay(day)`; si no, texto del valor guardado.
 - Persistencia: blur → `addPatients` (`POST api/reportes/registro-pacientes`). Carga al abrir toggle: `fetchTotalPatientsByMonth`.
 - Los handlers `handlePatientsChange` / `handlePatientsBlur` hacen early-return si `!canEditPatientsDay(day)`.
 
-Igual que novedades: en Visualización el mes anterior es editable en la ventana de gracia; el resto es solo lectura.
+En Visualización, coordinador e ingeniero/subgerencia editan pacientes del mes anterior solo en la ventana de gracia. El diligenciador edita cualquier mes pasado completo y el mes en curso hasta hoy; los días posteriores a hoy y los meses futuros quedan en solo lectura. Las novedades siguen en la gracia de 5 días.
 
 #### Tabla SIAU (`siau/SiauTypesTable.tsx`)
 
@@ -453,7 +485,7 @@ Si cambias una fórmula, actualiza esta tabla en el mismo commit.
 
 ### Reports (`components/Reports/Reports.tsx`)
 
-Elige tipo/subtipo + filtros y enruta la descarga por **nombre en minúsculas** del tipo/subtipo hacia uno de los 6 thunks de blob. Si no hay match → toast `reports.noReportAvailable`.
+Usa el catálogo unificado (`fetchReportCatalog`). Subtipos no disponibles se deshabilitan y muestran `motivo`. Oculta mes si `!requiere_mes` y municipio si `!requiere_municipio`. **Ver vista previa** (`fetchReportData`) es opcional; **Descargar PDF** (`fetchDownloadReportPdf`) funciona con los mismos filtros sin haber consultado (el back recalcula). Preview en estado local: KPIs, tablas, gráficas recharts, advertencias, metodología. `null` en valores/series se muestra como N/D o hueco, nunca como cero inventado. Helpers: `ReportFormatHelper`, componentes `ReportKpis` / `ReportSectionTable` / `ReportChart`.
 
 ### Administration (`components/Administration/Administration.tsx`)
 
@@ -469,6 +501,15 @@ Tabs: `roles` | `usuarios` | `tiposAtencion` | `tiposPersonal`.
 
 Validación de derechos (ASMET / NUEVA EPS). Flujo Validar → Cargar. Roles 8 y 11. RFAST oculto.
 
+### Vacations (`components/Vacations/Vacations.tsx`)
+
+Dos módulos, un componente (`mode`):
+
+- **Vacaciones** (rol 2): listado propio, detalle y alta. Municipio y tipo salen del perfil, no se eligen.
+- **Gestión de Vacaciones** (roles 6, 7, 8, 11): listado con filtros, detalle, aprobar/rechazar solo si está `PENDIENTE` y `puede_resolver`. Si el usuario tiene municipio, ese filtro no se muestra y el listado queda en ese municipio. Las alertas no son una pestaña: al entrar, si el endpoint trae alguna, se abre un modal con todas; un botón de campana con el conteo vuelve a abrirlo. **Resuelto por** muestra `Usuario #{id_resuelto_por}`: la API no envía el nombre.
+
+Estados: `PENDIENTE`, `APROBADA`, `RECHAZADA`. Niveles de alerta: `SIN_PERSONAL`, `SIN_ALERTA`, `ADVERTENCIA`, `ALTO`.
+
 ### UsersConfig (`components/UsersConfig/UsersConfig.tsx`)
 
 Flujo en 2 pasos:
@@ -476,7 +517,7 @@ Flujo en 2 pasos:
 1. Elegir coordinador aprobador
 2. Formulario: fecha `hasta`, checkbox `es_novedad`, cuadro → `createSpecialPermit`
 
-Fecha se convierte a ISO a medianoche local antes de enviar.
+La fecha `hasta` se envía como fin del día local (23:59:59.999) en ISO, para que el permiso cubra la fecha elegida completa. El backend lo considera vigente mientras `desde <= ahora <= hasta` (`America/Bogota`) y lo devuelve en `periodos_permiso`.
 
 ### Profile
 
@@ -495,13 +536,13 @@ Datos de solo lectura + cambio de contraseña (checklist de validación en vivo)
 | Componente | Uso |
 |---|---|
 | `MainLayout` | Header (si hay user y no es login) + `OfflineBanner` + children + `Toast` + modal de inactividad (`useSessionTimeout`) |
-| `Header` | Logo → dashboard, dropdown Perfil / Salir |
+| `Header` | Logo → dashboard, dropdown Perfil / Salir. Bajo el nombre: tipo de personal de salud si el perfil lo tiene (`fetchAccountLabels`); si no, el rol. Si tiene municipio, va en la misma línea (`Auxiliar enfermeria · Argelia`) |
 | `Breadcrumb` | `components/Common/breadcrumb/`; en rutas hijas del dashboard (`Inicio › módulo`). Clic en Inicio limpia schedule y vuelve a `/dashboard` |
 | `DataTable` | Tabla genérica tipada. Acciones: `onAdd` / `onEdit` / `onDelete` / `onViewContract`. Labels opcionales: `editLabel`, `deleteLabel`. Visibilidad por fila: `canEdit` / `canDelete` (si ninguna fila tiene acción, la columna Acciones se oculta). Layout: `fill` (default, ancho 100%) o `fit` (ancho al contenido) |
 | `Pagination` | `components/Common/pagination/`; página + `perPage` + total |
 | `ConfirmDialog` | Modal genérico; `description` acepta `ReactNode` (formularios embebidos) |
 | `Toast` | Lee slice `helpers`; auto-cierre 6s |
-| `LoadingSpinner` | Spinner sin props |
+| `LoadingSpinner` | Spinner sin props. En listas y en el cuadro se muestra con `useDelayedLoading` (300 ms) |
 | `NormalButton` | Botón compartido |
 
 Estilos: styled-components + theme (`constants/theme.tsx`). Props transient con prefijo `$` (`$active`, `$sticky`, etc.). Fuentes Poppins vía `@font-face` en `GlobalStyled.tsx`.
@@ -553,15 +594,16 @@ Al **quitar** UI, borra también su clave en `es.json`: no dejes texto muerto. V
 - Reusar `DataTable` / `ConfirmDialog` / `Toast` en CRUDs.
 - Registrar módulos nuevos en `config/modules.ts` + ruta vía `getModuleRoutes`.
 - Usar `RolesDatabase` para checks de rol. Para permisos de Ingeniero incluir Subgerencia administrativa con `hasIngenieroAccess`.
+- Para el módulo Avance de cuadros usar `SCHEDULE_PROGRESS_ROLES` / `canViewScheduleProgress`; no hardcodear la lista de roles en el componente ni en `modules.ts`.
 - Props de styled-components con prefijo `$`.
 - Textos de UI vía `t(...)` y `es.json`.
 - Escribir comentarios en texto plano, sin emojis ni decoraciones (`// ✅`, `// 🚫`, banners de `====`).
 - Borrar la clave de `es.json` cuando se elimina la UI que la usaba.
-- Commits con Conventional Commits (husky + commitlint).
+- Commits con Conventional Commits (husky + commitlint). Ramas y redacción en Convenciones de Git.
 
 ### No hacer
 
-- No adjuntar `Authorization` Bearer sin confirmar con backend.
+- No adjuntar `Authorization` Bearer en módulos que no sea Cargue de archivos, salvo que backend lo pida.
 - No “arreglar” paths `auth/auth/*` ni el typo `vizualizacion-turnos` sin pedido explícito.
 - No usar `ScheduleManagement` para edición de turnos (usar `ScheduleViewer` + `editable`).
 - No persistir slices distintos de `user` sin discusión.
@@ -570,10 +612,10 @@ Al **quitar** UI, borra también su clave en `es.json`: no dejes texto muerto. V
 - No meter `fetch`/`axios` directo en componentes; pasar por services.
 - No usar emojis en comentarios ni en nombres de variables. Los únicos glifos permitidos son los que el usuario ve en pantalla (p. ej. el `⚠` de contrato vencido en `FormUserContracts.tsx`).
 - No dejar claves huérfanas en `es.json` tras eliminar UI.
-- No derivar las horas de novedad desde el tipo de atención: las digita el usuario y pueden ser negativas.
+- No derivar las horas de novedad desde el tipo de atención: las digita el usuario, con coma y hasta 2 decimales, y pueden ser negativas. No recortarlas a entero.
 - No permitir editar la **duración** de una cita: se calcula por categoría (GENERAL 15, GESTANTE 45, CRONICO 30).
 - No mostrar categoría **GESTANTE** si el sexo del paciente no es femenino.
-- No permitir editar **novedades** ni **total pacientes** del mes actual desde Visualización Turnos (eso va en Editar Turnos, días ≤ hoy). Excepción: en Visualización sí se edita el **mes anterior** durante los primeros `PREVIOUS_MONTH_EDIT_GRACE_DAYS` días del mes en curso (no viene en opciones-editables). Pacientes además requieren rol Coordinador/Diligenciador/Ingeniero.
+- No permitir editar **novedades** del mes actual desde Visualización Turnos (eso va en Editar Turnos, días ≤ hoy). En Visualización el **mes anterior** sí se edita durante los primeros `PREVIOUS_MONTH_EDIT_GRACE_DAYS` días del mes en curso (no viene en opciones-editables). **Total pacientes** del mes actual tampoco se edita desde Visualización, salvo el diligenciador (rol 3), que no tiene el módulo de edición: en Visualización edita meses pasados completos y el mes en curso hasta hoy. Pacientes además requieren rol Coordinador, Diligenciador o Ingeniero/Subgerencia.
 - No cargar médicos de citas con `GET usuarios-detalle`; usar `POST auth/usuarios/search` con `id_tipo_personal_salud: 1` y el municipio del filtro/cita.
 - No crear archivos markdown extra salvo que te lo pidan.
 - No commitear `.env` con secretos; no tocar git config.
@@ -587,11 +629,14 @@ Al **quitar** UI, borra también su clave en `es.json`: no dejes texto muerto. V
 | Cambiar permisos de un módulo | `config/modules.ts` → `allowedRoles` |
 | Cambiar lógica de celdas del cuadro | `ScheduleViewer.tsx` + `ScheduleHelper.ts` + `scheduleActions.ts` |
 | Reglas de novedades / total pacientes (días editables) | `ScheduleViewer.tsx` (`canEditNoveltyDay`, `canShowPatientsToggle`, `canEditPatientsDay`, gracia `PREVIOUS_MONTH_EDIT_GRACE_DAYS`) + esta sección en AGENTS.md |
+| Hasta cuándo se editan los turnos del mes en curso | `ScheduleViewer.tsx` (`canEditTurnos`) + `CURRENT_MONTH_TURNOS_EDIT_THROUGH_DAY` + `periodos_permiso` de `opciones-editables` |
 | Cambiar fórmulas o filas de la tabla SIAU | `ScheduleViewer/siau/SiauTypesTable.tsx` (`SIAU_IDS`, `HIDDEN_SIAU_IDS`, `calculatedByDay`) + tabla de fórmulas en este archivo |
-| Nuevo reporte PDF | `reports.service.ts` + `reportsActions.ts` + routing por nombre en `Reports.tsx` |
+| Informes (catálogo / preview / PDF) | `reports.service.ts` + `reportsActions.ts` + `Reports.tsx` + `ReportKpis` / `ReportSectionTable` / `ReportChart` + `interfaces/reports.ts` |
+| Avance de cuadros | `config/modules.ts` + `ScheduleProgress/` + `scheduleService.getScheduleProgress` + `fetchScheduleProgress` + `SCHEDULE_PROGRESS_ROLES` |
 | Nuevo tab de administración | `Administration.tsx` + form en `forms/` + service/actions |
 | Citas (agenda / cancelar / reprogramar) | `Appointments.tsx` + forms + `appointmentsActions.ts` + `appointments.service.ts` + `interfaces/appointments.ts` + `constants/appointments.constants.ts` |
 | Cargue de archivos (ASMET / NUEVA EPS) | `FileUpload.tsx` + `fileUploadActions.ts` + `fileUpload.service.ts` + `constants/fileUpload.constants.ts` |
+| Vacaciones | `Vacations.tsx` + `vacationsActions.ts` + `vacations.service.ts` + `interfaces/vacations.ts` + `constants/vacations.constants.ts` |
 | Tiempo / modal de sesión | `constants/session.constants.ts` + `helpers/sessionActivity.ts` + `hooks/useSessionTimeout.ts` + `MainLayout.tsx` + `es.json` (`session.*`) |
 | Búsqueda de médicos para citas | `administration.service.ts` (`searchUsers`) + `administrationActions.searchUsers` + `Appointments.tsx` |
 | Estilos / colores | `constants/theme.tsx` + `*Styles.tsx` de la feature |
@@ -599,9 +644,86 @@ Al **quitar** UI, borra también su clave en `es.json`: no dejes texto muerto. V
 
 ---
 
+## Convenciones de Git
+
+Ramas y commits en español. Husky y commitlint exigen Conventional Commits; el detalle de redacción está aquí.
+
+### Convenciones de ramas
+
+- Todos los nombres de ramas deben estar en español.
+- Utilizar letras minúsculas, sin tildes, espacios ni caracteres especiales.
+- Separar las palabras mediante guiones (`kebab-case`).
+- Utilizar los siguientes prefijos:
+  - `feat/`: nuevas funcionalidades.
+  - `fix/`: corrección de errores.
+  - `chore/`: mantenimiento, configuración y actualización de dependencias.
+  - `refactor/`: reestructuración del código sin alterar su funcionalidad.
+  - `docs/`: cambios en documentación.
+  - `test/`: incorporación o modificación de pruebas.
+  - `perf/`: mejoras de rendimiento.
+
+Ejemplos:
+
+- `feat/asignar-bono-a-jugador`
+- `fix/validacion-vencimiento-bono`
+- `chore/actualizar-dependencias`
+
+### Convenciones de commits
+
+Todos los commits deben seguir Conventional Commits:
+
+`<tipo>(alcance-opcional): <descripcion>`
+
+Tipos permitidos:
+
+- `feat`: nuevas funcionalidades.
+- `fix`: correcciones de errores.
+- `chore`: mantenimiento y configuraciones.
+- `refactor`: reestructuración del código.
+- `docs`: documentación.
+- `test`: pruebas.
+- `perf`: mejoras de rendimiento.
+- `style`: cambios de formato sin afectar la lógica.
+- `build`: cambios en compilación y dependencias.
+- `ci`: cambios en integración continua.
+- `revert`: reversión de cambios anteriores.
+
+### Reglas de redacción
+
+- Todos los mensajes de commit deben estar en español.
+- Utilizar minúsculas en las descripciones.
+- No utilizar tildes, emojis ni caracteres especiales.
+- Redactar los mensajes de forma breve, clara y descriptiva.
+- Utilizar verbos en infinitivo: implementar, corregir, actualizar, agregar, eliminar, optimizar, etc.
+- No finalizar los mensajes con punto.
+- Evitar mensajes genéricos como "actualizar", "cambios" o "correcciones".
+- Incluir un alcance opcional cuando permita identificar mejor el módulo afectado.
+
+Ejemplos:
+
+- `feat: implementar asignacion de bonos a jugadores`
+- `fix: corregir validacion de vencimiento de bonos`
+- `chore: actualizar dependencias del proyecto`
+- `refactor(bonos): simplificar logica de calculo`
+- `docs: actualizar documentacion de endpoints`
+
+### Comportamiento del agente
+
+Cuando el usuario solicite crear una rama o realizar un commit:
+
+1. Analizar los cambios para determinar su naturaleza.
+2. Seleccionar el prefijo y tipo correspondiente.
+3. Generar nombres de ramas y mensajes de commit en español.
+4. Mantener coherencia entre la rama y el tipo de commit.
+5. Revisar los cambios preparados antes de proponer el mensaje.
+6. No ejecutar `git commit`, `git push` ni crear ramas sin autorización explícita del usuario.
+7. No utilizar convenciones ni referencias específicas de Azure DevOps, Work Items u otras plataformas de gestión de tareas.
+
+---
+
 ## Quirks conocidos (no “arreglar” de paso)
 
-1. Token no va en headers; solo header `api` (y `VITE_APP_API_KEY` no está en los `.env`).
+1. Token no va en headers salvo Cargue de archivos y Vacaciones (`Authorization: Bearer`); el resto solo header `api` (y `VITE_APP_API_KEY` no está en los `.env`).
 2. Path tipográfico `vizualizacion-turnos`.
 3. `ScheduleManagement` y `UnsatisfiedDemand` son placeholders; el segundo tiene `allowedRoles: []`.
 4. Dos catálogos de roles: `Roles` vs `RolesDatabase`.
