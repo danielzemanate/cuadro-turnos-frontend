@@ -273,13 +273,24 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   const currentMonthValue = todayYear * 12 + todayMonth;
   const isFutureSelectedMonth =
     selectedMonthValue !== null && selectedMonthValue > currentMonthValue;
-  const hasSpecialPermitForSelectedMonth = (
-    options?.periodos_permiso ?? []
-  ).some(
-    (periodo) =>
-      periodo.anio === selectedPeriod?.anio &&
-      periodo.mes === selectedPeriod?.mes,
-  );
+  const isPastSelectedMonth =
+    selectedMonthValue !== null && selectedMonthValue < currentMonthValue;
+  // Las ventanas normales del backend solo cubren el mes actual y los
+  // siguientes, así que un mes pasado en las opciones editables solo puede
+  // venir de un permiso especial (respaldo si `periodos_permiso` no llega).
+  const hasSpecialPermitForSelectedMonth =
+    (options?.periodos_permiso ?? []).some(
+      (periodo) =>
+        periodo.anio === selectedPeriod?.anio &&
+        periodo.mes === selectedPeriod?.mes,
+    ) ||
+    (editable &&
+      isPastSelectedMonth &&
+      (options?.periodos ?? []).some(
+        (periodo) =>
+          periodo.anio === selectedPeriod?.anio &&
+          periodo.mes === selectedPeriod?.mes,
+      ));
   const canEditTurnos =
     editable &&
     (isFutureSelectedMonth ||
