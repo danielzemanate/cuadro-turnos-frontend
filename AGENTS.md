@@ -160,7 +160,7 @@ Esta es la **fuente de verdad** de paths, roles y componentes del menú.
 |---|---|---|---|---|
 | 1 | Visualización Turnos | `/dashboard/vizualizacion-turnos` | 1,2,3,4,5,6,7,8,10,11,12 | `ScheduleViewer` |
 | 2 | Editar Turnos y Novedades | `/dashboard/gestion-turnos` | 1,6,8,11 | `ScheduleViewer` con `editable={true}` |
-| 3 | Generar Reporte | `/dashboard/reportes` | 1,6,7,8,10,11,13 | `Reports` |
+| 3 | Generar Reporte | `/dashboard/reportes` | 1,3,6,7,8,10,11,13 | `Reports` |
 | 4 | Registrar Demanda Insatisfecha | `/dashboard/demanda-insatisfecha` | `[]` (nadie) | Placeholder |
 | 5 | Configuración de Usuarios | `/dashboard/configuracion-usuarios` | 6,8,11 | `UsersConfig` |
 | 6 | Administración | `/dashboard/administracion` | 6,8,11,13 | `Administration` |
