@@ -1,8 +1,27 @@
 import { AxiosResponse } from "axios";
-import { IReportFiltersData } from "../../interfaces/reports";
+import {
+  IReportFiltersData,
+  InformeCatalogo,
+  InformeDatos,
+  InformeParametros,
+} from "../../interfaces/reports";
 import api from "../../lib/api";
 
 const ReportsService = {
+  catalogo: () =>
+    api.get<InformeCatalogo[]>(
+      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/disponibles`,
+    ),
+  consultar: (params: InformeParametros) =>
+    api.get<InformeDatos>(
+      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/datos`,
+      { params },
+    ),
+  descargar: (params: InformeParametros) =>
+    api.get<Blob>(
+      `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/reporte/generar.pdf`,
+      { params, responseType: "blob", timeout: 120000 },
+    ),
   fetchReportTypes: async () => {
     return await api.get(
       `${import.meta.env.VITE_APP_BACK_ESE}api/reportes/tipo-reporte`,

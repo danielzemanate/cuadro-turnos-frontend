@@ -5,6 +5,7 @@ import {
   IDataAddUnmetDemand,
   IDataEditScheduleData,
   IDataEditScheduleDayInterval,
+  IEditScheduleDayResponse,
   IParamsGenericQuery,
   IScheduleMonthParams,
 } from "../../interfaces/schedule";
@@ -73,7 +74,7 @@ const ScheduleService = {
     );
   },
   getEditScheduleDay: async (data: IDataEditScheduleData) => {
-    return await api.post(
+    return await api.post<IEditScheduleDayResponse | null>(
       `${import.meta.env.VITE_APP_BACK_ESE}api/cuadros/editar-dia`,
       data,
     );

@@ -108,7 +108,14 @@ export interface IDataEditScheduleDayInterval {
 }
 
 export interface IEditScheduleDayResponse {
-  id_cuadro_dia: number;
+  id?: number;
+  id_cuadro_dia?: number;
+  id_cuadro_personal: number;
+  dia: number;
+  id_tipo_atencion: number | null;
+  horas: number;
+  es_novedad: boolean;
+  justificacion?: string | null;
 }
 
 export interface IDataAddPatient {

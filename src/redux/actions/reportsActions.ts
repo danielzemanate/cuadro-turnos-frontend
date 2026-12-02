@@ -10,6 +10,9 @@ import {
   IReportFiltersData,
   IReportTypes,
   ISubReportTypes,
+  InformeCatalogo,
+  InformeDatos,
+  InformeParametros,
 } from "../../interfaces/reports";
 import ReportsService from "../../services/reports/reports.service";
 import { AxiosResponse } from "axios";
@@ -310,3 +313,52 @@ export const clearReportTypes = () => ({
 export const clearReportSubTypes = () => ({
   type: constants.reportsClearSubTypes,
 });
+
+async function errorInforme(error: unknown): Promise<Error> {
+  const response = (error as { response?: { data?: unknown } })?.response;
+  let data = response?.data;
+  if (data instanceof Blob) {
+    try {
+      data = JSON.parse(await data.text());
+    } catch {
+      data = null;
+    }
+  }
+  const detail = (data as { detail?: unknown })?.detail;
+  return new Error(
+    typeof detail === "string" ? detail : t("reports.requestError"),
+  );
+}
+
+export const cargarCatalogoInformes =
+  (): ThunkResult<Promise<InformeCatalogo[]>> => async () => {
+    try {
+      return (await ReportsService.catalogo()).data;
+    } catch (error) {
+      throw await errorInforme(error);
+    }
+  };
+
+export const consultarInforme =
+  (params: InformeParametros): ThunkResult<Promise<InformeDatos>> =>
+  async () => {
+    try {
+      return (await ReportsService.consultar(params)).data;
+    } catch (error) {
+      throw await errorInforme(error);
+    }
+  };
+
+export const descargarInforme =
+  (params: InformeParametros): ThunkResult<Promise<void>> =>
+  async (dispatch) => {
+    try {
+      const res = await ReportsService.descargar(params);
+      await handleBlobDownload(res, `informe-${params.anio}.pdf`);
+      dispatch(setVariantToast("success"));
+      dispatch(setMessageToast(t("alerts.downloadSuccess")));
+      dispatch(setOpenToast(true));
+    } catch (error) {
+      throw await errorInforme(error);
+    }
+  };

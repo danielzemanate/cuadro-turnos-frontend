@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { Download, ArrowLeft } from "lucide-react";
+import {
+  isValidNoveltyHoursInput,
+  parseNoveltyHours,
+  formatNoveltyHours,
+} from "../../helpers/NoveltyHoursHelper";
 
 import LoadingSpinner from "../Shared/LoadingSpinner/LoadingSpinner";
 import {
@@ -124,18 +129,6 @@ interface FetchPatientsResponse {
 interface FetchDataAddUnmetDemandResponse {
   data: IDataAddUnmetDemand[];
 }
-
-// Deja solo dígitos y un signo negativo al inicio (las horas de novedad pueden restar)
-const sanitizeSignedInt = (raw: string): string => {
-  const cleaned = raw.replace(/[^\d-]/g, "");
-  const digits = cleaned.replace(/-/g, "");
-  return cleaned.startsWith("-") ? `-${digits}` : digits;
-};
-
-const parseSignedInt = (raw: string | undefined): number => {
-  const parsed = parseInt(raw ?? "", 10);
-  return Number.isNaN(parsed) ? 0 : parsed;
-};
 
 const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   editable = false,
@@ -461,7 +454,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         // Novedad (solo una novedad por día y guarda tipo_atencion)
         const nov = (buckets[d]?.novedades || [])[0];
         nextNovelty[key] = nov?.tipo_atencion || "";
-        nextNoveltyHours[key] = nov ? String(nov.horas ?? 0) : "";
+        nextNoveltyHours[key] = nov ? formatNoveltyHours(nov.horas ?? 0) : "";
       });
     });
 
@@ -733,8 +726,11 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       // Sigla obligatoria: si la limpian, solo bloqueamos edición (no enviamos)
       if (!newSigla) return;
 
-      const horas = parseSignedInt(noveltyHoursByCell[key]);
-      setNoveltyHoursByCell((prev) => ({ ...prev, [key]: String(horas) }));
+      const horas = parseNoveltyHours(noveltyHoursByCell[key]);
+      setNoveltyHoursByCell((prev) => ({
+        ...prev,
+        [key]: formatNoveltyHours(horas),
+      }));
       submitNovelty(person, day, newSigla, horas);
     },
     [canEditNoveltyDay, noveltyHoursByCell, submitNovelty],
@@ -744,10 +740,12 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     (userId: number, day: number, value: string) => {
       if (!canEditNoveltyDay(day)) return;
 
+      if (!isValidNoveltyHoursInput(value)) return;
+
       const key = `${userId}-${day}`;
       setNoveltyHoursByCell((prev) => ({
         ...prev,
-        [key]: sanitizeSignedInt(value),
+        [key]: value,
       }));
     },
     [canEditNoveltyDay],
@@ -761,8 +759,11 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       const sigla = noveltyByCell[key];
       if (!sigla) return;
 
-      const horas = parseSignedInt(noveltyHoursByCell[key]);
-      setNoveltyHoursByCell((prev) => ({ ...prev, [key]: String(horas) }));
+      const horas = parseNoveltyHours(noveltyHoursByCell[key]);
+      setNoveltyHoursByCell((prev) => ({
+        ...prev,
+        [key]: formatNoveltyHours(horas),
+      }));
       submitNovelty(person, day, sigla, horas);
     },
     [canEditNoveltyDay, noveltyByCell, noveltyHoursByCell, submitNovelty],
@@ -1142,7 +1143,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                       {canEditDay ? (
                         <InputField
                           type="text"
-                          inputMode="numeric"
+                          inputMode="decimal"
                           value={noveltyHoursByCell[key] ?? ""}
                           disabled={!canEditCell}
                           placeholder={!canEditCell ? "Seleccione sigla" : ""}
@@ -1160,7 +1161,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                           )}`}
                         />
                       ) : (
-                        backendHoras
+                        formatNoveltyHours(backendHoras)
                       )}
                     </DataCell>
                   );
@@ -1213,7 +1214,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
               (buckets[day]?.novedades || [])[0]?.tipo_atencion ??
               "";
             const typedNoveltyHours = noveltySigla
-              ? parseSignedInt(noveltyHoursByCell[key])
+              ? parseNoveltyHours(noveltyHoursByCell[key])
               : 0;
             const backendNoveltyHours = showNovedades
               ? Number(
@@ -1228,7 +1229,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                 ? typedNoveltyHours
                 : backendNoveltyHours
               : 0;
-            return total + base + novelty;
+            return Math.round((total + base + novelty) * 100) / 100;
           }, 0);
 
           return (
