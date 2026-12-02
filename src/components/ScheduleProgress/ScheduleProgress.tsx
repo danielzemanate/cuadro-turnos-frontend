@@ -62,8 +62,10 @@ const ScheduleProgress: React.FC = () => {
   const { loading } = useSelector((state: AppState) => state.helpers);
 
   const roleId = userData?.roles?.id as number | undefined;
-  const isCoordinator = roleId === RolesDatabase.COORDINADOR;
-  const forcedMunicipio = isCoordinator
+  const isMunicipioScoped =
+    roleId === RolesDatabase.COORDINADOR ||
+    roleId === RolesDatabase.DILIGENCIADOR;
+  const forcedMunicipio = isMunicipioScoped
     ? (userData?.user?.id_municipio ?? null)
     : null;
 
