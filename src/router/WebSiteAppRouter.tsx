@@ -2,6 +2,7 @@
 import MainLayout from "../layouts/MainLayout";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Login from "../components/Login/Login";
+import PrivacyPolicy from "../components/PrivacyPolicy/PrivacyPolicy";
 import ProtectedRoute from "./ProtectedRoute";
 import { MODULES } from "../config/modules";
 import { Module } from "../types/types";
@@ -39,6 +40,7 @@ const WebSiteAppRouter = () => {
       <Routes>
         {/* Público */}
         <Route path="/" element={<Login />} />
+        <Route path="/politica-privacidad" element={<PrivacyPolicy />} />
 
         {/* Protegido por autenticación */}
         <Route
