@@ -374,6 +374,7 @@
     "submit": "Ingresar",
     "invalidEmail": "Ingresa un correo válido.",
     "forgotPassword": "Restablecer contraseña",
+    "privacyLink": "Política de privacidad",
     "togglePassword": "Mostrar/ocultar contraseña",
     "reset": {
       "title": "Restablecer contraseña",
@@ -383,6 +384,68 @@
       "cancel": "Cancelar",
       "success": "Si existe una cuenta asociada, te enviaremos instrucciones a tu correo."
     }
+  },
+  "privacyPolicy": {
+    "title": "Política de privacidad",
+    "lastUpdated": "Última actualización: 5 de diciembre de 2026",
+    "intro": "Esta política describe de forma informativa cómo la aplicación Cuadro de Turnos de la E.S.E. Suroccidente trata los datos personales en el marco de la gestión interna de turnos, novedades, citas, reportes y módulos relacionados. El uso de la aplicación implica el conocimiento de esta información.",
+    "controller": {
+      "title": "Responsable del tratamiento",
+      "body": "La Empresa Social del Estado Suroccidente (E.S.E. Suroccidente) es la responsable del tratamiento de los datos personales tratados a través de esta aplicación, destinada al personal autorizado de la institución."
+    },
+    "dataCollected": {
+      "title": "Datos que se pueden tratar",
+      "intro": "Según el módulo y el rol del usuario, la aplicación puede tratar, entre otros:",
+      "items": [
+        "Datos de cuenta y autenticación: correo electrónico, contraseña (almacenada de forma segura), nombre, apellidos, celular, rol y, cuando aplique, municipio y tipo de personal de salud.",
+        "Información de cuadros de turnos y novedades: asignación de turnos, tipos de atención, horas, personal de apoyo y permisos especiales de edición.",
+        "Datos de citas médicas: identificación y contacto del paciente, categoría, médico, fecha, horario, estado y motivos de cancelación o reprogramación.",
+        "Registros operativos: total de pacientes atendidos, indicadores SIAU, demanda insatisfecha y reportes generados.",
+        "Cargas de archivos de derechos (por ejemplo ASMET o NUEVA EPS) cuando el usuario autorizado las sube para validación e ingreso.",
+        "Solicitudes de vacaciones y su resolución administrativa.",
+        "Datos técnicos de sesión necesarios para el funcionamiento (por ejemplo token de acceso y control de inactividad en el navegador)."
+      ]
+    },
+    "purpose": {
+      "title": "Finalidad del tratamiento",
+      "intro": "Los datos se utilizan exclusivamente para fines institucionales, entre ellos:",
+      "items": [
+        "Permitir el acceso autenticado a la aplicación y gestionar perfiles de usuario.",
+        "Planificar, visualizar y editar cuadros de turnos y novedades del personal de salud.",
+        "Agendar, consultar, cancelar o reprogramar citas según los permisos del rol.",
+        "Generar reportes e indicadores de gestión.",
+        "Administrar vacaciones, permisos especiales y cargues de información autorizados.",
+        "Mantener la seguridad de la sesión y el correcto funcionamiento del servicio."
+      ]
+    },
+    "sharing": {
+      "title": "Compartición y terceros",
+      "body": "Los datos no se venden ni se utilizan para publicidad o marketing de terceros. No se emplea inicio de sesión con Facebook ni redes sociales para autenticar usuarios. El tratamiento se realiza en los sistemas institucionales de la E.S.E. Suroccidente y, cuando corresponda, en infraestructura de alojamiento o soporte técnico contratada bajo criterios de confidencialidad y uso limitado a la operación del servicio."
+    },
+    "retention": {
+      "title": "Conservación",
+      "body": "Los datos se conservan mientras sean necesarios para las finalidades descritas, el cumplimiento de obligaciones legales o institucionales, o mientras la cuenta del usuario permanezca activa. Al finalizar la relación laboral o administrativa, o cuando proceda, se aplicarán los criterios de retención y eliminación definidos por la institución."
+    },
+    "rights": {
+      "title": "Derechos de los titulares",
+      "intro": "De conformidad con la normativa colombiana de protección de datos personales (Ley 1581 de 2012 y normas complementarias), los titulares pueden ejercer, entre otros, los derechos de:",
+      "items": [
+        "Conocer, actualizar y rectificar sus datos personales.",
+        "Solicitar prueba de la autorización otorgada, cuando aplique.",
+        "Ser informados sobre el uso que se ha dado a sus datos.",
+        "Presentar quejas ante la Superintendencia de Industria y Comercio por infracciones a la ley.",
+        "Revocar la autorización o solicitar la supresión del dato cuando proceda y no exista deber legal o contractual de conservarlo."
+      ]
+    },
+    "contact": {
+      "title": "Contacto",
+      "body": "Para consultas o solicitudes relacionadas con esta política o con el tratamiento de datos personales en la aplicación Cuadro de Turnos, comuníquese con la E.S.E. Suroccidente a través de los canales institucionales oficiales de la entidad (área de sistemas / telecomunicaciones o la dependencia designada como responsable de protección de datos)."
+    },
+    "changes": {
+      "title": "Cambios a esta política",
+      "body": "Esta política puede actualizarse para reflejar cambios en la aplicación, en la organización o en la normativa aplicable. La versión vigente se publicará en esta misma URL. Se recomienda revisarla periódicamente."
+    },
+    "backToLogin": "Volver al inicio"
   },
   "reports": {
     "title": "Reportes",
