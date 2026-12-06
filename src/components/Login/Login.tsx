@@ -14,6 +14,7 @@ import {
   LoginButton,
   ErrorMessage,
   ResetLink,
+  PrivacyLink,
   ModalField,
   ModalLabel,
   ModalInput,
@@ -171,6 +172,10 @@ const Login: FC = () => {
         <ResetLink type="button" onClick={openResetModal}>
           {t("login.forgotPassword")}
         </ResetLink>
+
+        <PrivacyLink to="/politica-privacidad">
+          {t("login.privacyLink")}
+        </PrivacyLink>
       </LoginCard>
 
       {/* Modal de Reset usando ConfirmDialog */}

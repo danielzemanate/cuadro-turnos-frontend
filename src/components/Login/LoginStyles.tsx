@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import { Link } from "react-router-dom";
 
 export const LoginContainer = styled.div`
   display: flex;
@@ -145,6 +146,19 @@ export const ResetLink = styled.button`
   &:hover {
     color: #111827;
     /* sin subrayado en hover también */
+    text-decoration: none;
+  }
+`;
+
+export const PrivacyLink = styled(Link)`
+  display: block;
+  margin-top: 0.75rem;
+  color: #1f2937;
+  font-size: 0.9rem;
+  text-decoration: none;
+
+  &:hover {
+    color: #111827;
     text-decoration: none;
   }
 `;

@@ -19,7 +19,7 @@ const MainLayout: FC<IChildrenProps> = ({ children }) => {
   const { userData } = useSelector((state: AppState) => state.user);
   const isOnline = useNetworkStatus();
   const { warningOpen, secondsLeft, stay, leave } = useSessionTimeout();
-  const hideLayoutForPaths = ["/", "/login"];
+  const hideLayoutForPaths = ["/", "/login", "/politica-privacidad"];
 
   const showHeader =
     userData?.user && !hideLayoutForPaths.includes(location.pathname);
