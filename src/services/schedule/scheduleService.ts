@@ -2,10 +2,12 @@ import {
   IAvanceDiligenciamientoParams,
   IChangeSupportStaff,
   ICreateSupportStaff,
+  IDeleteScheduleStaff,
   IDataAddPatient,
   IDataAddUnmetDemand,
   IDataEditScheduleData,
   IDataEditScheduleDayInterval,
+  IEditScheduleDayResponse,
   IParamsGenericQuery,
   IScheduleMonthParams,
 } from "../../interfaces/schedule";
@@ -17,7 +19,7 @@ import api from "../../lib/api";
 import UsersConfigService from "../users-config/users-config.service";
 
 /**
- * `GET cuadros-mes` no devuelve el id de BD. Lo resolvemos con
+ * Respaldo cuando `GET cuadros-mes` no devuelve el id de BD: resolvemos con
  * opciones-coordinadores + opciones-cuadros (mismo criterio que permisos especiales).
  */
 export const resolveCuadroMesId = async (
@@ -74,7 +76,7 @@ const ScheduleService = {
     );
   },
   getEditScheduleDay: async (data: IDataEditScheduleData) => {
-    return await api.post(
+    return await api.post<IEditScheduleDayResponse | null>(
       `${import.meta.env.VITE_APP_BACK_ESE}api/cuadros/editar-dia`,
       data,
     );
@@ -112,16 +114,34 @@ const ScheduleService = {
       data,
     );
   },
-  postCreateSupportStaff: async (data: ICreateSupportStaff) => {
+  postCreateSupportStaff: async (
+    data: ICreateSupportStaff,
+    accessToken: string,
+  ) => {
     return await api.post(
       `${import.meta.env.VITE_APP_BACK_ESE}api/cuadros/agregar-personal`,
       data,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
     );
   },
-  postChangeSupportStaff: async (data: IChangeSupportStaff) => {
+  postChangeSupportStaff: async (
+    data: IChangeSupportStaff,
+    accessToken: string,
+  ) => {
     return await api.post(
       `${import.meta.env.VITE_APP_BACK_ESE}api/cuadros/cambiar-personal`,
       data,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+  },
+  postDeleteScheduleStaff: async (
+    data: IDeleteScheduleStaff,
+    accessToken: string,
+  ) => {
+    return await api.post(
+      `${import.meta.env.VITE_APP_BACK_ESE}api/cuadros/eliminar-personal`,
+      data,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
     );
   },
   getScheduleProgress: async (params?: IAvanceDiligenciamientoParams) => {

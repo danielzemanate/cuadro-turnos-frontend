@@ -1123,6 +1123,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   const staffInSchedule = useMemo(() => {
     return allSchedulePeople.map((p) => ({
       id: p.id_usuario,
+      id_cuadro_personal: p.id_cuadro_personal,
       nombre: p.nombre,
       apellidos: p.apellidos,
     }));
@@ -1595,23 +1596,21 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                 {t("scheduleViewer.download").toUpperCase()}
               </DownloadButton>
             )}
-            {editable &&
-              isAdminRole &&
-              hasScheduleData &&
-              monthData.id_cuadro_mes && (
-                <SupportStaffButton
-                  type="button"
-                  onClick={() => setShowSupportStaff((prev) => !prev)}
-                  disabled={loading}
-                  style={{ marginLeft: "auto" }}
-                >
-                  {showSupportStaff
-                    ? t("scheduleViewer.closeSupportStaff").toUpperCase()
-                    : t("scheduleViewer.supportStaffTitle").toUpperCase()}
-                </SupportStaffButton>
-              )}
+            {editable && isAdminRole && monthData?.id_cuadro_mes && (
+              <SupportStaffButton
+                type="button"
+                onClick={() => setShowSupportStaff((prev) => !prev)}
+                disabled={loading}
+                style={{ marginLeft: "auto" }}
+              >
+                {showSupportStaff
+                  ? t("scheduleViewer.closeSupportStaff").toUpperCase()
+                  : t("scheduleViewer.supportStaffTitle").toUpperCase()}
+              </SupportStaffButton>
+            )}
           </TableHeader>
-          {!hasScheduleData ? (
+          {!hasScheduleData &&
+          !(showSupportStaff && monthData?.id_cuadro_mes) ? (
             <EmptyState>
               {loading ? (
                 showLoading ? (
