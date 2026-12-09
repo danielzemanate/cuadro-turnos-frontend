@@ -582,7 +582,7 @@ Al **quitar** UI, borra también su clave en `es.json`: no dejes texto muerto. V
 
 ## Despliegue
 
-- `Dockerfile`: multi-stage Node 22 Alpine → build → `nginx:stable-alpine`. Copia `.env.production` como `.env` antes del build. Instala el binario Rollup musl según `TARGETARCH` (`arm64` en Mac Apple Silicon, `amd64`/`x64` en servidores). `HUSKY=0` en build para no fallar sin `.git`.
+- `Dockerfile`: multi-stage Node 22 Alpine → build → `nginx:stable-alpine`. Copia `.env.production` como `.env` antes del build. Instala el binario Rollup musl según `TARGETARCH` (`arm64` en Mac Apple Silicon, `amd64`/`x64` en servidores). `HUSKY=0` en build para no fallar sin `.git`. El healthcheck consulta `127.0.0.1:80`, acorde con la escucha IPv4 de Nginx.
 - `nginx.conf`: SPA `try_files`; cache largo e `immutable` en `/assets/` (archivos con hash); `index.html` con `Cache-Control: no-cache` (se revalida siempre, así cada despliegue se ve sin borrar caché; también cubre el fallback SPA); proxy `/api/` comentado (no activo).
 - `vite-plugin-remove-console` elimina `console.*` en build.
 
