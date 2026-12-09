@@ -290,10 +290,12 @@
       "confirm": {
         "createTitle": "Crear usuario",
         "updateTitle": "Actualizar usuario",
-        "deleteTitle": "Eliminar usuarip",
+        "deleteTitle": "Eliminar usuario",
         "createQuestion": "¿Deseas crear el usuario {{name}}?",
         "updateQuestion": "¿Deseas actualizar el usuario {{name}}?",
-        "deleteQuestion": "¿Deseas eliminar este usuario?"
+        "deleteQuestion": "¿Estás seguro de eliminar a {{name}}?",
+        "deleteRole": "Rol: {{role}}",
+        "deleteEmail": "Correo: {{email}}"
       }
     },
     "attentionTypes": {

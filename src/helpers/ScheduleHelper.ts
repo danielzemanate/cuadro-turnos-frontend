@@ -141,6 +141,43 @@ export const sortPeriodos = <T extends { anio: number; mes: number }>(
   periodos: T[],
 ): T[] => [...periodos].sort((a, b) => a.anio - b.anio || a.mes - b.mes);
 
+/** Meses disponibles para un año concreto (evita valores duplicados entre años). */
+export const periodosForYear = <T extends { anio: number; mes: number }>(
+  periodos: T[],
+  anio: number | null | undefined,
+): T[] => {
+  if (anio == null) return [];
+  return periodos.filter((p) => p.anio === anio);
+};
+
+/**
+ * Resuelve el periodo al cambiar año o mes.
+ * - Año: conserva el mes si existe en el nuevo año; si no, el primer mes de ese año.
+ * - Mes: exige coincidencia exacta año+mes (no cae a otro año).
+ */
+export const resolvePeriodoSelection = <
+  T extends { anio: number; mes: number },
+>(
+  periodos: T[],
+  current: T | null | undefined,
+  field: "anio" | "mes",
+  value: number,
+): T | null => {
+  if (!periodos.length) return null;
+
+  if (field === "anio") {
+    const sameMonth = current
+      ? periodos.find((p) => p.anio === value && p.mes === current.mes)
+      : undefined;
+    if (sameMonth) return sameMonth;
+    return periodos.find((p) => p.anio === value) ?? null;
+  }
+
+  const year = current?.anio ?? periodos[0].anio;
+  return periodos.find((p) => p.anio === year && p.mes === value) ?? null;
+};
+
+/** @deprecated Preferir resolvePeriodoSelection; los fallbacks cruzados mezclan años. */
 export const findPeriodo = <T extends { anio: number; mes: number }>(
   periodos: T[],
   targetYear: number,
@@ -148,13 +185,11 @@ export const findPeriodo = <T extends { anio: number; mes: number }>(
   fallbackYear?: number,
   fallbackMonth?: number,
 ): T | null => {
-  // Try exact match first
   const exactMatch = periodos.find(
     (p) => p.anio === targetYear && p.mes === targetMonth,
   );
   if (exactMatch) return exactMatch;
 
-  // Try fallback with either year or month
   if (fallbackYear !== undefined) {
     const yearMatch = periodos.find(
       (p) => p.anio === fallbackYear && p.mes === targetMonth,
@@ -169,12 +204,8 @@ export const findPeriodo = <T extends { anio: number; mes: number }>(
     if (monthMatch) return monthMatch;
   }
 
-  // Try just by year or month
   const byYear = periodos.find((p) => p.anio === targetYear);
   if (byYear) return byYear;
-
-  const byMonth = periodos.find((p) => p.mes === targetMonth);
-  if (byMonth) return byMonth;
 
   return null;
 };

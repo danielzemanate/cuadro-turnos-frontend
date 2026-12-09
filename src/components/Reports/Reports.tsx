@@ -25,7 +25,11 @@ import {
   setMessageToast,
 } from "../../redux/actions/helpersActions";
 
-import { sortPeriodos, findPeriodo } from "../../helpers/ScheduleHelper";
+import {
+  sortPeriodos,
+  periodosForYear,
+  resolvePeriodoSelection,
+} from "../../helpers/ScheduleHelper";
 
 import {
   IReportCatalogItem,
@@ -152,29 +156,20 @@ const Reports: React.FC = () => {
     setPreviewHighlight(false);
   }, []);
 
+  const monthsForSelectedYear = useMemo(
+    () => periodosForYear(sortedPeriodos, selectedPeriodo?.anio),
+    [sortedPeriodos, selectedPeriodo?.anio],
+  );
+
   const handlePeriodoChange = useCallback(
     (field: "mes" | "anio", value: number) => {
       if (!sortedPeriodos.length) return;
-      const current = selectedPeriodo;
-      let found: Periodo | null = null;
-
-      if (field === "mes") {
-        found = findPeriodo(
-          sortedPeriodos,
-          current?.anio ?? sortedPeriodos[0].anio,
-          value,
-          undefined,
-          value,
-        );
-      } else {
-        found = findPeriodo(
-          sortedPeriodos,
-          value,
-          current?.mes ?? sortedPeriodos[0].mes,
-          value,
-          undefined,
-        );
-      }
+      const found = resolvePeriodoSelection(
+        sortedPeriodos,
+        selectedPeriodo,
+        field,
+        value,
+      );
       setSelectedPeriodo(found);
       clearPreview();
     },
@@ -413,7 +408,7 @@ const Reports: React.FC = () => {
                           )
                         }
                       >
-                        {sortedPeriodos.map((p) => (
+                        {monthsForSelectedYear.map((p) => (
                           <option key={`${p.anio}-${p.mes}`} value={p.mes}>
                             {MONTHS[(p.mes - 1 + 12) % 12]}
                           </option>

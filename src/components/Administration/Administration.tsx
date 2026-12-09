@@ -93,7 +93,7 @@ const tabsConfig: {
 const Administration: React.FC = () => {
   const { t } = useTranslation();
 
-  const [active, setActive] = React.useState<TabKey>("roles");
+  const [active, setActive] = React.useState<TabKey>("usuarios");
 
   /* ------------------------------- Redux state ------------------------------- */
 
@@ -118,13 +118,20 @@ const Administration: React.FC = () => {
   const { userData } = useSelector((state: AppState) => state.user);
   const roleIdNum = userData?.roles?.id as number | undefined;
   const isCostos = roleIdNum === RolesDatabase.COSTOS;
+  const isCoordinador = roleIdNum === RolesDatabase.COORDINADOR;
   const isIngeniero = hasIngenieroAccess(roleIdNum);
+  const coordinatorMunicipioId = isCoordinador
+    ? (userData?.user?.id_municipio ?? null)
+    : null;
+  const usersOnlyTabs = isCostos || isCoordinador;
 
-  // Tabs visibles según rol (COSTOS solo puede ver "usuarios")
+  // Tabs visibles según rol (COSTOS y Coordinador solo "usuarios")
   const visibleTabs = React.useMemo(
     () =>
-      isCostos ? tabsConfig.filter((t) => t.key === "usuarios") : tabsConfig,
-    [isCostos],
+      usersOnlyTabs
+        ? tabsConfig.filter((t) => t.key === "usuarios")
+        : tabsConfig,
+    [usersOnlyTabs],
   );
 
   // Si el tab activo no es visible, forzar a "usuarios"
@@ -200,20 +207,44 @@ const Administration: React.FC = () => {
 
   // Evitar doble consulta: una vez se cargan usuarios inicialmente, no recargar sin filtros
   const [initialUsersLoaded, setInitialUsersLoaded] = React.useState(false);
+  const [fMunicipio, setFMunicipio] = React.useState<string>("");
+  const [fTipoPersonal, setFTipoPersonal] = React.useState<string>("");
+  const [fActivo, setFActivo] = React.useState<"" | "Si" | "No">("");
+
+  const coordinatorMunicipioName = React.useMemo(() => {
+    if (coordinatorMunicipioId == null) return "";
+    return (
+      municipiosFromStore.find((m) => m.id === coordinatorMunicipioId)
+        ?.nombre ?? ""
+    );
+  }, [coordinatorMunicipioId, municipiosFromStore]);
 
   React.useEffect(() => {
     if (active !== "usuarios") return;
 
     // Cargar solo una vez la lista completa y catálogos necesarios
     if (!initialUsersLoaded) {
-      dispatchThunk(fetchUsers({})); // primera carga sin filtros
       if (municipiosFromStore.length === 0) dispatchThunk(fetchMunicipios());
       if (personalTypesFromStore.length === 0)
         dispatchThunk(fetchConfigPersonalTypes());
+      if (isCoordinador) {
+        // Espera el nombre del municipio para filtrar; si aún no hay catálogo, no marca cargado
+        if (!coordinatorMunicipioName) return;
+        setFMunicipio(coordinatorMunicipioName);
+        dispatchThunk(fetchUsers({ municipio: coordinatorMunicipioName }));
+      } else {
+        dispatchThunk(fetchUsers({}));
+      }
       setInitialUsersLoaded(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, initialUsersLoaded, dispatchThunk]);
+  }, [
+    active,
+    initialUsersLoaded,
+    dispatchThunk,
+    isCoordinador,
+    coordinatorMunicipioName,
+  ]);
 
   /* ---------------------------------- ROLES ---------------------------------- */
 
@@ -557,6 +588,8 @@ const Administration: React.FC = () => {
   const [pendingDeleteIdUser, setPendingDeleteIdUser] = React.useState<
     string | null
   >(null);
+  const [pendingDeleteUser, setPendingDeleteUser] =
+    React.useState<IUserListItem | null>(null);
   const [viewingContract, setViewingContract] = React.useState(false);
 
   const canViewContracts = isIngeniero || isCostos;
@@ -571,8 +604,17 @@ const Administration: React.FC = () => {
 
   // Recibe el payload del FormUser (incluye roleId para creación)
   const handleFormSubmitUser = (payload: IUserForm, roleId?: number) => {
-    setPendingPayloadUser(payload);
-    setPendingRoleIdUser(roleId);
+    const safePayload: IUserForm =
+      isCoordinador && coordinatorMunicipioId != null
+        ? {
+            ...payload,
+            id_municipio: coordinatorMunicipioId,
+            es_personal_salud: true,
+          }
+        : payload;
+    const safeRoleId = isCoordinador ? RolesDatabase.PERSONAL_SALUD : roleId;
+    setPendingPayloadUser(safePayload);
+    setPendingRoleIdUser(safeRoleId);
     setConfirmKindUser(editingUser ? "update" : "create");
     setConfirmOpenUser(true);
   };
@@ -628,7 +670,13 @@ const Administration: React.FC = () => {
       setConfirmOpenUser(false);
       // Solo ejecutar cleanup si fue exitoso
       if (success) {
-        await dispatchThunk(fetchUsers({}));
+        await dispatchThunk(
+          fetchUsers(
+            isCoordinador && coordinatorMunicipioName
+              ? { municipio: coordinatorMunicipioName }
+              : {},
+          ),
+        );
         setShowFormUser(false);
         setEditingUser(null);
         setPendingPayloadUser(null);
@@ -663,6 +711,7 @@ const Administration: React.FC = () => {
   const handleDeleteUser = (row: IUserListItem) => {
     if (loading) return;
     setPendingDeleteIdUser(String(row.id));
+    setPendingDeleteUser(row);
     setConfirmKindUser("delete");
     setConfirmOpenUser(true);
   };
@@ -670,10 +719,17 @@ const Administration: React.FC = () => {
   const confirmDeleteUser = async () => {
     if (pendingDeleteIdUser) {
       await dispatchThunk(deleteUser(pendingDeleteIdUser));
-      await dispatchThunk(fetchUsers({}));
+      await dispatchThunk(
+        fetchUsers(
+          isCoordinador && coordinatorMunicipioName
+            ? { municipio: coordinatorMunicipioName }
+            : {},
+        ),
+      );
     }
     setConfirmOpenUser(false);
     setPendingDeleteIdUser(null);
+    setPendingDeleteUser(null);
     setConfirmKindUser(null);
   };
 
@@ -696,10 +752,6 @@ const Administration: React.FC = () => {
 
   /* ------------------------------ Filtros (UI) ------------------------------ */
 
-  const [fMunicipio, setFMunicipio] = React.useState<string>("");
-  const [fTipoPersonal, setFTipoPersonal] = React.useState<string>("");
-  const [fActivo, setFActivo] = React.useState<"" | "Si" | "No">("");
-
   const municipioNames = React.useMemo(() => {
     const set = new Set(
       municipiosFromStore.map((m) => m.nombre).filter(Boolean),
@@ -716,17 +768,26 @@ const Administration: React.FC = () => {
 
   const onFilterUsers = () => {
     const params: IFetchUsersFilters = {};
-    if (fMunicipio) params.municipio = fMunicipio;
+    const municipioFilter = isCoordinador
+      ? coordinatorMunicipioName
+      : fMunicipio;
+    if (municipioFilter) params.municipio = municipioFilter;
     if (fTipoPersonal) params.tipo_personal = fTipoPersonal;
     if (fActivo) params.activos = fActivo === "Si" ? "true" : "false";
     dispatchThunk(fetchUsers(params));
   };
 
   const onClearFilters = () => {
-    setFMunicipio("");
+    setFMunicipio(isCoordinador ? coordinatorMunicipioName : "");
     setFTipoPersonal("");
     setFActivo("");
-    dispatchThunk(fetchUsers({}));
+    dispatchThunk(
+      fetchUsers(
+        isCoordinador && coordinatorMunicipioName
+          ? { municipio: coordinatorMunicipioName }
+          : {},
+      ),
+    );
   };
 
   /* ----------------------------------- UI ---------------------------------- */
@@ -925,21 +986,23 @@ const Administration: React.FC = () => {
               {!showFormUser ? (
                 <>
                   <FiltersRow>
-                    <FilterGroup>
-                      <FilterLabel>{t("common.municipality")}</FilterLabel>
-                      <FilterSelect
-                        value={fMunicipio}
-                        onChange={(e) => setFMunicipio(e.target.value)}
-                        disabled={loading}
-                      >
-                        <option value="">{t("common.all")}</option>
-                        {municipioNames.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
-                          </option>
-                        ))}
-                      </FilterSelect>
-                    </FilterGroup>
+                    {!isCoordinador && (
+                      <FilterGroup>
+                        <FilterLabel>{t("common.municipality")}</FilterLabel>
+                        <FilterSelect
+                          value={fMunicipio}
+                          onChange={(e) => setFMunicipio(e.target.value)}
+                          disabled={loading}
+                        >
+                          <option value="">{t("common.all")}</option>
+                          {municipioNames.map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </FilterSelect>
+                      </FilterGroup>
+                    )}
 
                     <FilterGroup>
                       <FilterLabel>
@@ -997,7 +1060,15 @@ const Administration: React.FC = () => {
                   <DataTable<IUserListItem>
                     title={t("administration.tabs.usuarios")}
                     columns={usuarioCols}
-                    data={usersFromStore}
+                    data={
+                      isCoordinador
+                        ? usersFromStore.filter(
+                            (u) =>
+                              u.es_personal_salud ||
+                              u.id_rol === RolesDatabase.PERSONAL_SALUD,
+                          )
+                        : usersFromStore
+                    }
                     onAdd={isCostos ? undefined : handleAddUser}
                     addLabel={
                       isCostos
@@ -1005,7 +1076,9 @@ const Administration: React.FC = () => {
                         : t("administration.users.form.newTitle")
                     }
                     onEdit={isCostos ? undefined : handleEditUser}
-                    onDelete={isCostos ? undefined : handleDeleteUser}
+                    onDelete={
+                      isCostos || isCoordinador ? undefined : handleDeleteUser
+                    }
                     onViewContract={
                       canViewContracts ? handleViewContractUser : undefined
                     }
@@ -1024,6 +1097,8 @@ const Administration: React.FC = () => {
                   }}
                   contractMode={viewingContract}
                   contractsReadOnly={isCostos}
+                  lockPersonalSaludRole={isCoordinador}
+                  lockedMunicipioId={coordinatorMunicipioId}
                 />
               )}
 
@@ -1065,13 +1140,39 @@ const Administration: React.FC = () => {
                 <ConfirmDialog
                   open={confirmOpenUser && confirmKindUser === "delete"}
                   title={t("administration.users.confirm.deleteTitle")}
-                  description={t("administration.users.confirm.deleteQuestion")}
+                  description={
+                    <div style={{ display: "grid", gap: "0.35rem" }}>
+                      <span>
+                        {t("administration.users.confirm.deleteQuestion", {
+                          name:
+                            [
+                              pendingDeleteUser?.nombre,
+                              pendingDeleteUser?.apellidos,
+                            ]
+                              .filter(Boolean)
+                              .join(" ")
+                              .trim() || "—",
+                        })}
+                      </span>
+                      <span>
+                        {t("administration.users.confirm.deleteRole", {
+                          role: pendingDeleteUser?.rol_nombre || "Sin rol",
+                        })}
+                      </span>
+                      <span>
+                        {t("administration.users.confirm.deleteEmail", {
+                          email: pendingDeleteUser?.correo || "—",
+                        })}
+                      </span>
+                    </div>
+                  }
                   confirmText={t("common.delete")}
                   cancelText={t("common.cancel")}
                   onConfirm={confirmDeleteUser}
                   onCancel={() => {
                     setConfirmOpenUser(false);
                     setPendingDeleteIdUser(null);
+                    setPendingDeleteUser(null);
                     setConfirmKindUser(null);
                   }}
                   loading={loading}

@@ -163,7 +163,7 @@ Esta es la **fuente de verdad** de paths, roles y componentes del menú.
 | 3 | Generar Reporte | `/dashboard/reportes` | 1,3,6,7,8,10,11,13 | `Reports` |
 | 4 | Registrar Demanda Insatisfecha | `/dashboard/demanda-insatisfecha` | `[]` (nadie) | Placeholder |
 | 5 | Configuración de Usuarios | `/dashboard/configuracion-usuarios` | 6,8,11 | `UsersConfig` |
-| 6 | Administración | `/dashboard/administracion` | 6,8,11,13 | `Administration` |
+| 6 | Administración | `/dashboard/administracion` | 1,6,8,11,13 | `Administration` (Coordinador solo tab usuarios: crear/editar personal de salud de su municipio) |
 | 7 | Citas | `/dashboard/citas` | 4,5,8,11 | `Appointments` |
 | 8 | Cargue de archivos | `/dashboard/cargue-archivos` | 8,11 | `FileUpload` |
 | 9 | Vacaciones | `/dashboard/vacaciones` | 2 | `Vacations` con `mode="personal"` |
@@ -495,10 +495,12 @@ Usa el catálogo unificado (`fetchReportCatalog`). Subtipos no disponibles se de
 Tabs: `roles` | `usuarios` | `tiposAtencion` | `tiposPersonal`.
 
 - Rol COSTOS (13): solo tab usuarios, solo “Ver contrato” (sin CRUD).
+- Rol COORDINADOR (1): solo tab usuarios. Lista filtrada a su municipio y personal de salud. Puede crear/editar (municipio fijo, rol fijo Personal de salud, tipo de personal obligatorio); no elimina ni cambia roles.
 - Patrón: `DataTable` + form dedicado + `ConfirmDialog`.
 - Crear usuario: `registerUser` (de `userActions`) + opcionalmente `updateUserRol`.
-- Alta de usuario: nombre, apellidos, correo y celular se guardan en **minúsculas**. Tipo de personal de salud y municipio **no son obligatorios** (se envía `null` si van vacíos).
+- Alta de usuario: nombre, apellidos, correo y celular se guardan en **minúsculas**. Tipo de personal de salud y municipio **no son obligatorios** salvo Coordinador (sí lo son). Para el resto se envía `null` si van vacíos.
 - Contratos: `FormUserContracts.tsx` (visible para INGENIERO / Subgerencia administrativa / COSTOS). COSTOS solo lectura.
+- Selectores de periodo (cuadro / avance / reportes): el mes se filtra por el año elegido (`periodosForYear` + `resolvePeriodoSelection`); no mezclar meses de otro año.
 
 ### FileUpload (`components/FileUpload/FileUpload.tsx`)
 
@@ -735,7 +737,7 @@ Cuando el usuario solicite crear una rama o realizar un commit:
 7. `deleteUserRol` reutiliza `DELETE api/config/roles/{id}` (mismo path que borrar rol).
 8. Lógica de descarga blob duplicada entre `reportsActions` y `utilsActions`.
 9. Utilidades CSV duplicadas (`utils/downloadCsv.ts` vs `ScheduleHelper`).
-10. Typo en i18n: `administration.users.confirm.deleteTitle` → “Eliminar usuarip”.
+10. ~~Typo en i18n deleteTitle “Eliminar usuarip”~~ (corregido a “Eliminar usuario”).
 11. Toast puede solapar timeouts si se disparan en ráfaga (sin `clearTimeout`).
 12. `getNoveltyJustifications` (en `ScheduleHelper`) ya no alimenta ninguna fila: solo se usa para reenviar la justificación guardada en `submitNovelty`.
 13. El tipo SIAU id `1` (Solicitudes C.E. atendidas) se sigue enviando/guardando aunque esté oculto y fuera de los cálculos.
