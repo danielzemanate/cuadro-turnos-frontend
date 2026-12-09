@@ -10,7 +10,7 @@ export interface IScheduleResponse {
   /** Mes calendario 1..12 (no es el id de BD). */
   mes: number;
   /**
-   * Id real del cuadro_mes en BD. `cuadros-mes` no lo devuelve;
+   * Id real del cuadro_mes en BD. Si un backend anterior lo omite,
    * el frontend lo resuelve vía opciones-cuadros al cargar el mes.
    */
   id_cuadro_mes?: number | null;
@@ -113,7 +113,8 @@ export interface IDataEditScheduleDayInterval {
 }
 
 export interface IEditScheduleDayResponse {
-  id_cuadro_dia: number;
+  id?: number;
+  id_cuadro_dia?: number;
 }
 
 export interface IDataAddPatient {
@@ -158,6 +159,11 @@ export interface IChangeSupportStaff {
   dia_entrada: number;
   es_apoyo: boolean;
   id_tipo_personal_salud: number;
+}
+
+export interface IDeleteScheduleStaff {
+  id_cuadro_personal: number;
+  confirmar_eliminacion: boolean;
 }
 
 export interface IConteoDiligenciamiento {

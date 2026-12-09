@@ -89,7 +89,7 @@ export const MODULES: Module[] = [
     id: 6,
     name: "Administración",
     icon: Shield,
-    allowedRoles: [6, 8, 11, 13],
+    allowedRoles: [1, 6, 8, 11, 13],
     component: Administration,
     path: "/dashboard/administracion",
     bgColor: "#DBEAFE",

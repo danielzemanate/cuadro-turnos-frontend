@@ -16,7 +16,11 @@ import {
   Periodo,
 } from "../../interfaces/schedule";
 import { RolesDatabase } from "../../constants/schedule.constants";
-import { sortPeriodos, findPeriodo } from "../../helpers/ScheduleHelper";
+import {
+  sortPeriodos,
+  periodosForYear,
+  resolvePeriodoSelection,
+} from "../../helpers/ScheduleHelper";
 import {
   buildMunicipioProgressRows,
   getProgressTraffic,
@@ -157,13 +161,19 @@ const ScheduleProgress: React.FC = () => {
     [progress?.cuadros, municipios],
   );
 
+  const monthsForSelectedYear = useMemo(
+    () => periodosForYear(sortedPeriodos, selectedPeriodo?.anio),
+    [sortedPeriodos, selectedPeriodo?.anio],
+  );
+
   const handlePeriodoChange = (field: "anio" | "mes", value: number) => {
     if (!sortedPeriodos.length) return;
-    const current = selectedPeriodo ?? sortedPeriodos[0];
-    const found =
-      field === "anio"
-        ? findPeriodo(sortedPeriodos, value, current.mes, value, undefined)
-        : findPeriodo(sortedPeriodos, current.anio, value, undefined, value);
+    const found = resolvePeriodoSelection(
+      sortedPeriodos,
+      selectedPeriodo ?? sortedPeriodos[0],
+      field,
+      value,
+    );
     setSelectedPeriodo(found);
     setPeriodTouched(true);
     loadProgress(found, selectedTipo, false);
@@ -220,7 +230,7 @@ const ScheduleProgress: React.FC = () => {
                   handlePeriodoChange("mes", parseInt(e.target.value, 10))
                 }
               >
-                {sortedPeriodos.map((p) => (
+                {monthsForSelectedYear.map((p) => (
                   <option key={`${p.anio}-${p.mes}`} value={p.mes}>
                     {MONTHS[(p.mes - 1 + 12) % 12]}
                   </option>

@@ -45,6 +45,10 @@ interface Props {
   contractMode?: boolean;
   /** COSTOS solo consulta contratos */
   contractsReadOnly?: boolean;
+  /** Coordinador: solo rol Personal de salud */
+  lockPersonalSaludRole?: boolean;
+  /** Coordinador: municipio fijo del perfil */
+  lockedMunicipioId?: number | null;
 }
 
 interface IDataUserRol {
@@ -64,6 +68,7 @@ const useFormValidation = (
   form: IUserForm,
   roleRequired: boolean,
   selectedRoleId?: number,
+  requirePersonalSaludFields = false,
 ) => {
   return useMemo(() => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -73,8 +78,12 @@ const useFormValidation = (
       apellidos: !form.apellidos.trim(),
       correo: !emailRegex.test(form.correo.trim()),
       celular: !form.celular.trim(),
-      id_tipo_personal_salud: false,
-      id_municipio: false,
+      id_tipo_personal_salud:
+        requirePersonalSaludFields &&
+        !(form.id_tipo_personal_salud && form.id_tipo_personal_salud > 0),
+      id_municipio:
+        requirePersonalSaludFields &&
+        !(form.id_municipio && form.id_municipio > 0),
       // rol obligatorio solo cuando roleRequired = true (creación)
       rol:
         roleRequired && (!selectedRoleId || typeof selectedRoleId !== "number"),
@@ -87,7 +96,7 @@ const useFormValidation = (
       errors,
       hasErrors: Object.values(errors).some(Boolean),
     };
-  }, [form, roleRequired, selectedRoleId]);
+  }, [form, roleRequired, selectedRoleId, requirePersonalSaludFields]);
 };
 
 /* ------------------------------- Hook Roles -------------------------------- */
@@ -140,6 +149,8 @@ const FormUser: React.FC<Props> = ({
   defaultValue,
   contractMode = false,
   contractsReadOnly = false,
+  lockPersonalSaludRole = false,
+  lockedMunicipioId = null,
 }) => {
   const { t } = useTranslation();
   const dispatchThunk = useAppDispatchThunk();
@@ -160,6 +171,19 @@ const FormUser: React.FC<Props> = ({
   const userId = userData?.user?.id ?? 0;
   const isEditing = Boolean(defaultValue?.id);
   const editingUserId = defaultValue?.id ? Number(defaultValue.id) : undefined;
+  const requirePersonalSaludFields = lockPersonalSaludRole;
+
+  const availableRoles = useMemo(() => {
+    if (!lockPersonalSaludRole) return rolesFromStore;
+    return rolesFromStore.filter(
+      (role) => role.id === RolesDatabase.PERSONAL_SALUD,
+    );
+  }, [lockPersonalSaludRole, rolesFromStore]);
+
+  const availableMunicipios = useMemo(() => {
+    if (lockedMunicipioId == null) return municipios;
+    return municipios.filter((m) => m.id === lockedMunicipioId);
+  }, [lockedMunicipioId, municipios]);
 
   // Estado del formulario
   const [form, setForm] = useState<IUserForm>(() => ({
@@ -169,7 +193,8 @@ const FormUser: React.FC<Props> = ({
     celular: defaultValue?.celular ?? "",
     id_tipo_personal_salud:
       Number(defaultValue?.id_tipo_personal_salud) || null,
-    id_municipio: Number(defaultValue?.id_municipio) || null,
+    id_municipio:
+      lockedMunicipioId ?? (Number(defaultValue?.id_municipio) || null),
     activo: defaultValue?.activo || false,
   }));
 
@@ -184,10 +209,25 @@ const FormUser: React.FC<Props> = ({
     clearUserRol,
   } = useUserRoles(isEditing, editingUserId);
 
+  useEffect(() => {
+    if (!lockPersonalSaludRole || isEditing) return;
+    setSelectedRoleId(RolesDatabase.PERSONAL_SALUD);
+  }, [lockPersonalSaludRole, isEditing, setSelectedRoleId]);
+
+  useEffect(() => {
+    if (lockedMunicipioId == null) return;
+    setForm((prev) =>
+      prev.id_municipio === lockedMunicipioId
+        ? prev
+        : { ...prev, id_municipio: lockedMunicipioId },
+    );
+  }, [lockedMunicipioId]);
+
   const { errors, hasErrors } = useFormValidation(
     form,
     !isEditing, // El rol es obligatorio solo en creación
     typeof selectedRoleId === "number" ? selectedRoleId : undefined,
+    requirePersonalSaludFields,
   );
 
   // Diálogos de confirmación (Eliminar / Actualizar rol)
@@ -384,12 +424,14 @@ const FormUser: React.FC<Props> = ({
       label: string,
       field: Extract<FormField, "id_tipo_personal_salud" | "id_municipio">,
       options: readonly { id: number; nombre: string }[],
+      disabled = false,
     ) => (
       <Field key={field}>
         <Label htmlFor={id}>{label}</Label>
         <Select
           id={id}
           value={String(form[field] ?? "")}
+          disabled={disabled}
           onChange={(e) =>
             setField(field)(e.target.value ? Number(e.target.value) : null)
           }
@@ -494,7 +536,8 @@ const FormUser: React.FC<Props> = ({
           "user-municipio",
           t("administration.users.form.municipality"),
           "id_municipio",
-          municipios,
+          availableMunicipios,
+          lockedMunicipioId != null,
         )}
 
         <Field>
@@ -520,6 +563,7 @@ const FormUser: React.FC<Props> = ({
             <Select
               id="user-role-create"
               value={String(selectedRoleId ?? "")}
+              disabled={lockPersonalSaludRole}
               onChange={(e) =>
                 setSelectedRoleId(e.target.value ? Number(e.target.value) : "")
               }
@@ -531,8 +575,10 @@ const FormUser: React.FC<Props> = ({
               }
               aria-invalid={Boolean(touched.rol && errors.rol)}
             >
-              <option value="">{t("common.selectPlaceholder")}</option>
-              {rolesFromStore.map((role) => (
+              {!lockPersonalSaludRole && (
+                <option value="">{t("common.selectPlaceholder")}</option>
+              )}
+              {availableRoles.map((role) => (
                 <option key={role.id} value={role.id}>
                   {role.nombre}
                 </option>
@@ -556,8 +602,8 @@ const FormUser: React.FC<Props> = ({
         </Primary>
       </Actions>
 
-      {/* BLOQUE DE ROLES SOLO EN EDICIÓN */}
-      {isEditing && (
+      {/* BLOQUE DE ROLES SOLO EN EDICIÓN (no para coordinador) */}
+      {isEditing && !lockPersonalSaludRole && (
         <>
           <SeparatorWithTitle>ROLES</SeparatorWithTitle>
 
