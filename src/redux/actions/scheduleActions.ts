@@ -1,4 +1,5 @@
 import { t } from "i18next";
+import { isAxiosError } from "axios";
 import { ThunkResult, constants } from "../../types/types";
 import {
   IOptionsResponse,
@@ -14,6 +15,7 @@ import {
   IDataAddUnmetDemand,
   IChangeSupportStaff,
   ICreateSupportStaff,
+  IDeleteScheduleStaff,
   IAvanceDiligenciamiento,
   IAvanceDiligenciamientoParams,
 } from "../../interfaces/schedule";
@@ -65,8 +67,8 @@ export const fetchScheduleByMonth = (
       const response = await ScheduleService.getSchedulesByMonth(params);
       if (response.status === 200) {
         const data = response.data as IScheduleResponse;
-        // cuadros-mes solo trae mes calendario; el id real va en opciones-cuadros
-        const idCuadroMes = await resolveCuadroMesId(params);
+        const idCuadroMes =
+          data.id_cuadro_mes ?? (await resolveCuadroMesId(params));
         dispatch({
           type: constants.scheduleSetMonth,
           payload: { ...data, id_cuadro_mes: idCuadroMes },
@@ -399,62 +401,53 @@ export const addUnmetDemand = (
   };
 };
 
-/**
- * Agrega personal de apoyo al cuadro de turnos
- */
-export const createSupportStaff = (
-  data: ICreateSupportStaff,
-): ThunkResult<Promise<void>> => {
-  return async (dispatch) => {
+const manageScheduleStaff = (
+  request: (_accessToken: string) => Promise<{ status: number }>,
+): ThunkResult<Promise<boolean>> => {
+  return async (dispatch, getState) => {
     dispatch(setLoading(true));
     try {
-      const response = await ScheduleService.postCreateSupportStaff(data);
-
+      const accessToken = getState().user.userData?.access_token ?? "";
+      const response = await request(accessToken);
       if (response.status === 200 || response.status === 201) {
         dispatch(setOpenToast(true));
         dispatch(setVariantToast("success"));
         dispatch(setMessageToast(t("alerts.updateSuccess")));
+        return true;
       }
+      return false;
     } catch (error) {
+      const detail = isAxiosError<{ detail?: string }>(error)
+        ? error.response?.data?.detail
+        : undefined;
       dispatch(setOpenToast(true));
       dispatch(setVariantToast("error"));
-      dispatch(setMessageToast(t("alerts.genericError")));
-      console.log(error?.message || error);
+      dispatch(
+        setMessageToast(
+          typeof detail === "string" ? detail : t("alerts.genericError"),
+        ),
+      );
+      return false;
     } finally {
       dispatch(setLoading(false));
     }
   };
 };
 
-/**
- * Cambia (reemplaza/actualiza) personal de apoyo en el cuadro de turnos
- */
-export const changeSupportStaff = (
-  data: IChangeSupportStaff,
-): ThunkResult<Promise<void>> => {
-  return async (dispatch) => {
-    dispatch(setLoading(true));
-    try {
-      const response = await ScheduleService.postChangeSupportStaff(data);
+export const createSupportStaff = (data: ICreateSupportStaff) =>
+  manageScheduleStaff((token) =>
+    ScheduleService.postCreateSupportStaff(data, token),
+  );
 
-      if (response.status === 200) {
-        // Si luego necesitas guardar data en store, aquí lo haces:
-        // dispatch({ type: constants.scheduleChangeSupportStaff, payload: response.data });
+export const changeSupportStaff = (data: IChangeSupportStaff) =>
+  manageScheduleStaff((token) =>
+    ScheduleService.postChangeSupportStaff(data, token),
+  );
 
-        dispatch(setOpenToast(true));
-        dispatch(setVariantToast("success"));
-        dispatch(setMessageToast(t("alerts.updateSuccess")));
-      }
-    } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(setMessageToast(t("alerts.genericError")));
-      console.log(error?.message || error);
-    } finally {
-      dispatch(setLoading(false));
-    }
-  };
-};
+export const deleteScheduleStaff = (data: IDeleteScheduleStaff) =>
+  manageScheduleStaff((token) =>
+    ScheduleService.postDeleteScheduleStaff(data, token),
+  );
 
 /**
  * Limpia opciones del schedule (útil en logout o cambio de contexto)

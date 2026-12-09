@@ -17,6 +17,7 @@ import {
   ActionsRow,
   PrimaryButton,
   Input,
+  HelperText,
 } from "./SupportStaffStyles";
 
 import { useAppDispatchThunk } from "../../../hooks/storeHooks";
@@ -29,8 +30,10 @@ import {
 import {
   changeSupportStaff,
   createSupportStaff,
+  deleteScheduleStaff,
 } from "../../../redux/actions/scheduleActions";
 import LoadingSpinner from "../../Shared/LoadingSpinner/LoadingSpinner";
+import ConfirmDialog from "../../Common/confirmDialog/ConfirmDialog";
 
 type IUserListItem = {
   id: number;
@@ -42,11 +45,12 @@ type IUserListItem = {
 
 type IScheduleStaffItem = {
   id: number; // id_usuario
+  id_cuadro_personal: number;
   nombre?: string;
   apellidos?: string;
 };
 
-type SupportStaffMode = "create" | "change";
+type SupportStaffMode = "create" | "change" | "delete";
 
 interface SupportStaffProps {
   idCuadroMes: number; // id_cuadro_mes
@@ -89,6 +93,9 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
   const [incomingUserId, setIncomingUserId] = useState<number | "">("");
   const [outgoingUserId, setOutgoingUserId] = useState<number | "">("");
   const [diaEntrada, setDiaEntrada] = useState<string>("");
+  const [deleteStaffId, setDeleteStaffId] = useState<number | "">("");
+  const [personToDelete, setPersonToDelete] =
+    useState<IScheduleStaffItem | null>(null);
 
   useEffect(() => {
     if (!municipioNombre || !tipoPersonalNombre) return;
@@ -162,7 +169,9 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
     setIncomingUserId("");
     setOutgoingUserId("");
     setDiaEntrada("");
-  }, [mode]);
+    setDeleteStaffId("");
+    setPersonToDelete(null);
+  }, [mode, idCuadroMes]);
 
   const canSubmitCreate = useMemo(() => {
     return Boolean(selectedUserId);
@@ -175,6 +184,14 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
   }, [incomingUserId, outgoingUserId, diaEntrada]);
 
   const handleSubmit = useCallback(async () => {
+    if (loading) return;
+    if (mode === "delete") {
+      setPersonToDelete(
+        scheduleStaff.find((s) => s.id_cuadro_personal === deleteStaffId) ??
+          null,
+      );
+      return;
+    }
     if (mode === "create") {
       if (!selectedUserId) return;
 
@@ -185,8 +202,10 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
         id_tipo_personal_salud: idTipoPersonalSalud,
       };
 
-      await dispatchThunk(createSupportStaff(payload));
-      onSuccess?.();
+      if (await dispatchThunk(createSupportStaff(payload))) {
+        setSelectedUserId("");
+        onSuccess?.();
+      }
       return;
     }
 
@@ -204,9 +223,16 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
       id_tipo_personal_salud: idTipoPersonalSalud,
     };
 
-    await dispatchThunk(changeSupportStaff(payload));
-    onSuccess?.();
+    if (await dispatchThunk(changeSupportStaff(payload))) {
+      setIncomingUserId("");
+      setOutgoingUserId("");
+      setDiaEntrada("");
+      onSuccess?.();
+    }
   }, [
+    loading,
+    scheduleStaff,
+    deleteStaffId,
     mode,
     selectedUserId,
     incomingUserId,
@@ -218,6 +244,21 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
     dispatchThunk,
     onSuccess,
   ]);
+
+  const handleConfirmDelete = async () => {
+    if (!personToDelete || loading) return;
+    const success = await dispatchThunk(
+      deleteScheduleStaff({
+        id_cuadro_personal: personToDelete.id_cuadro_personal,
+        confirmar_eliminacion: true,
+      }),
+    );
+    if (success) {
+      setPersonToDelete(null);
+      setDeleteStaffId("");
+      onSuccess?.();
+    }
+  };
 
   return (
     <SupportStaffWrapper>
@@ -238,6 +279,7 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
             type="button"
             $active={mode === "create"}
             onClick={() => setMode("create")}
+            disabled={loading}
           >
             {t("scheduleViewer.supportStaff.tabCreate").toUpperCase()}
           </TabButton>
@@ -245,29 +287,66 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
             type="button"
             $active={mode === "change"}
             onClick={() => setMode("change")}
+            disabled={loading}
           >
             {t("scheduleViewer.supportStaff.tabChange").toUpperCase()}
+          </TabButton>
+          <TabButton
+            type="button"
+            $active={mode === "delete"}
+            onClick={() => setMode("delete")}
+            disabled={loading}
+          >
+            {t("scheduleViewer.supportStaff.tabDelete").toUpperCase()}
           </TabButton>
         </TabsRow>
 
         <FormGrid>
-          <Field>
-            <Label>{t("scheduleViewer.supportStaff.isSupportLabel")}</Label>
-            <Select
-              value={esApoyo ? "true" : "false"}
-              onChange={(e) => setEsApoyo(e.target.value === "true")}
-              disabled={loading}
-            >
-              <option value="true">
-                {t("scheduleViewer.supportStaff.yes")}
-              </option>
-              <option value="false">
-                {t("scheduleViewer.supportStaff.no")}
-              </option>
-            </Select>
-          </Field>
+          {mode !== "delete" && (
+            <Field>
+              <Label>{t("scheduleViewer.supportStaff.isSupportLabel")}</Label>
+              <Select
+                value={esApoyo ? "true" : "false"}
+                onChange={(e) => setEsApoyo(e.target.value === "true")}
+                disabled={loading}
+              >
+                <option value="true">
+                  {t("scheduleViewer.supportStaff.yes")}
+                </option>
+                <option value="false">
+                  {t("scheduleViewer.supportStaff.no")}
+                </option>
+              </Select>
+            </Field>
+          )}
 
-          {mode === "create" ? (
+          {mode === "delete" ? (
+            <Field>
+              <Label htmlFor="schedule-delete-staff">
+                {t("scheduleViewer.supportStaff.deleteUserLabel")}
+              </Label>
+              <Select
+                id="schedule-delete-staff"
+                value={deleteStaffId}
+                onChange={(e) =>
+                  setDeleteStaffId(e.target.value ? Number(e.target.value) : "")
+                }
+                disabled={loading}
+              >
+                <option value="">
+                  {t("scheduleViewer.supportStaff.selectPlaceholder")}
+                </option>
+                {scheduleStaffOptions.map((s) => (
+                  <option
+                    key={s.id_cuadro_personal}
+                    value={s.id_cuadro_personal}
+                  >
+                    {formatScheduleStaffLabel(s)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : mode === "create" ? (
             <Field>
               <Label>{t("scheduleViewer.supportStaff.userLabel")}</Label>
               <Select
@@ -379,6 +458,11 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
             </>
           )}
         </FormGrid>
+        {mode === "change" && Number(diaEntrada) === 1 && (
+          <HelperText>
+            {t("scheduleViewer.supportStaff.fullMonthReplacementHint")}
+          </HelperText>
+        )}
 
         <ActionsRow>
           <PrimaryButton
@@ -386,12 +470,18 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
             onClick={handleSubmit}
             disabled={
               loading ||
-              (mode === "create" ? !canSubmitCreate : !canSubmitChange)
+              (mode === "delete"
+                ? !deleteStaffId
+                : mode === "create"
+                  ? !canSubmitCreate
+                  : !canSubmitChange)
             }
             aria-busy={loading}
           >
             {loading ? (
               <LoadingSpinner />
+            ) : mode === "delete" ? (
+              t("scheduleViewer.supportStaff.deletePerson").toUpperCase()
             ) : mode === "create" ? (
               t("scheduleViewer.supportStaff.savePerson").toUpperCase()
             ) : (
@@ -400,6 +490,20 @@ export const SupportStaff: React.FC<SupportStaffProps> = ({
           </PrimaryButton>
         </ActionsRow>
       </SupportStaffCard>
+      <ConfirmDialog
+        open={personToDelete !== null}
+        title={t("scheduleViewer.supportStaff.deleteTitle")}
+        description={t("scheduleViewer.supportStaff.deleteWarning", {
+          nombre: personToDelete
+            ? formatScheduleStaffLabel(personToDelete)
+            : "",
+        })}
+        confirmText={t("scheduleViewer.supportStaff.deletePerson")}
+        cancelText={t("scheduleViewer.supportStaff.cancelDelete")}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPersonToDelete(null)}
+        loading={loading}
+      />
     </SupportStaffWrapper>
   );
 };

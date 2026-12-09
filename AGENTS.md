@@ -122,7 +122,7 @@ Actividad que **reinicia** el contador (antes del modal): mouse (mover o clic), 
 
 El interceptor solo pone el header estático `api: VITE_APP_API_KEY`. El resto de módulos **no** envían `Authorization: Bearer`.
 
-**Excepción — Cargue de archivos y Vacaciones:** `validar` / `confirmar` y todo `api/vacaciones/*` mandan `Authorization: Bearer {access_token}` (el JWT del login). Sin eso la API responde `401`. No adjuntes Bearer al resto de peticiones sin confirmar con backend.
+**Excepción — Cargue de archivos, Vacaciones y gestión de personal del cuadro:** `validar` / `confirmar`, todo `api/vacaciones/*` y los POST `api/cuadros/agregar-personal`, `cambiar-personal` y `eliminar-personal` mandan `Authorization: Bearer {access_token}` (el JWT del login). Sin eso la API responde `401`. No adjuntes Bearer al resto de peticiones sin confirmar con backend.
 
 ### Endpoints auth
 
@@ -284,6 +284,7 @@ Base: `${import.meta.env.VITE_APP_BACK_ESE}`
 | `postUnmetDemand` | POST | `api/reportes/demanda-insatisfecha` |
 | `postCreateSupportStaff` | POST | `api/cuadros/agregar-personal` |
 | `postChangeSupportStaff` | POST | `api/cuadros/cambiar-personal` |
+| `postDeleteScheduleStaff` | POST | `api/cuadros/eliminar-personal` (`id_cuadro_personal`, `confirmar_eliminacion`) |
 | `getScheduleProgress` | GET | `api/cuadros/avance-diligenciamiento` (`anio`+`mes` juntos u omitidos; `id_municipio` / `id_tipo_personal_salud` opcionales) |
 
 ### Reports — `services/reports/reports.service.ts`
@@ -405,12 +406,14 @@ Componente monolítico (~1360 líneas) que sirve **vista y edición**:
 - Flags de capacidad (calculados por rol):
   - `canManagePatients`: COORDINADOR (1), DILIGENCIADOR (3) o `hasIngenieroAccess` (11 u 8). En Visualización el diligenciador edita meses pasados y el mes en curso hasta hoy (`canEditPatientsDay`); los demás roles de este flag solo el mes anterior en la ventana de gracia
   - `canManageSiau`: COORDINADOR_SIAU (4), SIAU (5) o `hasIngenieroAccess` — solo en modo viewer
-  - Personal de apoyo: ADMINISTRADOR (6) o `hasIngenieroAccess`, solo en modo editable
+  - Editar cuadro de turnos (agregar, cambiar y eliminar personal): ADMINISTRADOR (6) o `hasIngenieroAccess`, solo en modo editable
   - Toggle y tabla SIAU: solo si el tipo de personal seleccionado es **Médico** (`PersonalTypesDatabase.MEDICO` = 1) y el rol del usuario **no** es PERSONAL_SALUD
 - Subcomponentes: `siau/SiauTypesTable.tsx`, `supportStaff/SupportStaff.tsx`
 - Helpers: `helpers/ScheduleHelper.ts` (días, buckets normal/novedades, CSV, orden de periodos), `helpers/PatientsColor.ts` (semáforo de carga)
 
 Edición de celdas → `editScheduleDay` con `IDataEditScheduleData`. Una sola novedad por día/persona; sigla obligatoria.
+
+**Editar cuadro de turnos** (`supportStaff/SupportStaff.tsx`): reemplaza el rótulo “Personal de apoyo”. La eliminación pide confirmación por pérdida de turnos/novedades/intervalos y envía el `id_cuadro_personal` de la fila; el backend bloquea citas vinculadas y pacientes registrados con 409, cuyo mensaje se muestra en el toast. Agregar/cambiar/eliminar usan JWT y solo refrescan el cuadro tras éxito. Cambiar desde el día 1 traslada los días al entrante y elimina la fila del saliente; desde otro día conserva su fila. El panel sigue disponible en cuadros existentes vacíos. `opciones-editables` ofrece el mes actual y todos los futuros ya creados, además de los meses con permiso vigente.
 
 **Edición de turnos** (`canEditTurnos`, comparando `anio*12 + mes`): en **Editar Turnos y Novedades** la fila de siglas es editable si el mes seleccionado es **posterior** al mes calendario actual, si es el **mes en curso** y hoy es día `1..CURRENT_MONTH_TURNOS_EDIT_THROUGH_DAY` (**10** inclusive), o si ese año/mes está en `opciones-editables.periodos_permiso` (permiso especial vigente del usuario, también después del día 10 y en meses que ya no entran por la ventana normal). El backend (`obtener_opciones_editables`) debe devolver `periodos_permiso`; como respaldo, un mes **pasado** presente en `periodos` también se trata como permiso, porque las ventanas normales solo cubren el mes actual y los siguientes. Si no se cumple, las celdas muestran el texto del backend y aparece `scheduleViewer.turnosReadOnlyHint`. Antes el mes en curso quedaba bloqueado desde el día 1. Las **novedades** del mes en curso siguen aparte, salvo permiso especial: con `hasFullEditPermit` (`editable` + mes en `periodos_permiso`) se edita **todo** el cuadro de ese mes (turnos, novedades y total pacientes, todos los días, también meses pasados o futuros). `handleAttentionChange` y las columnas de totales respetan `canEditTurnos`.
 
@@ -723,7 +726,7 @@ Cuando el usuario solicite crear una rama o realizar un commit:
 
 ## Quirks conocidos (no “arreglar” de paso)
 
-1. Token no va en headers salvo Cargue de archivos y Vacaciones (`Authorization: Bearer`); el resto solo header `api` (y `VITE_APP_API_KEY` no está en los `.env`).
+1. Token no va en headers salvo Cargue de archivos, Vacaciones y agregar/cambiar/eliminar personal del cuadro (`Authorization: Bearer`); el resto solo header `api` (y `VITE_APP_API_KEY` no está en los `.env`).
 2. Path tipográfico `vizualizacion-turnos`.
 3. `ScheduleManagement` y `UnsatisfiedDemand` son placeholders; el segundo tiene `allowedRoles: []`.
 4. Dos catálogos de roles: `Roles` vs `RolesDatabase`.
@@ -740,7 +743,7 @@ Cuando el usuario solicite crear una rama o realizar un commit:
 15. En alta de citas, `id_sede` se ingresa a mano (no hay catálogo de sedes en el frontend todavía).
 16. `DataTable` con `layout="fill"` estira al 100% (admin y citas). Con `layout="fit"` el ancho sigue al contenido; reservar para tablas muy anchas que deban scrollear sin estirar huecos.
 17. Flujo CE (intervalo): si `editar-dia` ok pero `editar-dia-intervalo` falla, el turno ya pudo guardarse en backend; la UI revierte la sigla local.
-18. `GET cuadros-mes` no trae el id de BD: `mes` es el mes calendario (1..12). El frontend resuelve `id_cuadro_mes` con `opciones-coordinadores` + `opciones-cuadros` al cargar el mes (`resolveCuadroMesId`) y lo usa en personal de apoyo, pacientes y SIAU.
+18. `GET cuadros-mes` devuelve `id_cuadro_mes`; `mes` sigue siendo el mes calendario (1..12). Si un backend anterior omite el ID, el frontend lo resuelve con `opciones-coordinadores` + `opciones-cuadros` (`resolveCuadroMesId`). Se usa en gestión de personal, pacientes y SIAU.
 19. RFAST no se muestra en Cargue de archivos hasta que backend entregue ese flujo.
 
 ---
