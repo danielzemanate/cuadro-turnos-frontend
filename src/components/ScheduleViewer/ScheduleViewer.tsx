@@ -7,7 +7,6 @@ import LoadingSpinner from "../Shared/LoadingSpinner/LoadingSpinner";
 import {
   FormState,
   IScheduleMonthParams,
-  Periodo,
   PersonalDeSalud,
   IParamsGenericQuery,
   IAttentionTypesResponse,
@@ -85,7 +84,8 @@ import {
   sanitizeSignedDecimal,
   sumNoveltyHours,
   sortPeriodos,
-  findPeriodo,
+  periodosForYear,
+  resolvePeriodoSelection,
   schedulePdfFilename,
 } from "../../helpers/ScheduleHelper";
 import { IDownloadSchedule } from "../../interfaces/utils";
@@ -697,29 +697,20 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   }, [showSiau, monthData?.id_cuadro_mes, dispatchThunk]);
 
   // ===== Handlers =====
+  const monthsForSelectedYear = useMemo(
+    () => periodosForYear(sortedPeriodos, formState.selectedPeriodo?.anio),
+    [sortedPeriodos, formState.selectedPeriodo?.anio],
+  );
+
   const handlePeriodoChange = useCallback(
     (field: "mes" | "anio", value: number) => {
       if (!sortedPeriodos.length) return;
-      const currentPeriodo = formState.selectedPeriodo;
-      let foundPeriodo: Periodo | null = null;
-
-      if (field === "mes") {
-        foundPeriodo = findPeriodo(
-          sortedPeriodos,
-          currentPeriodo?.anio ?? sortedPeriodos[0].anio,
-          value,
-          undefined,
-          value,
-        );
-      } else {
-        foundPeriodo = findPeriodo(
-          sortedPeriodos,
-          value,
-          currentPeriodo?.mes ?? sortedPeriodos[0].mes,
-          value,
-          undefined,
-        );
-      }
+      const foundPeriodo = resolvePeriodoSelection(
+        sortedPeriodos,
+        formState.selectedPeriodo,
+        field,
+        value,
+      );
       setFormState((prev) => ({ ...prev, selectedPeriodo: foundPeriodo }));
     },
     [sortedPeriodos, formState.selectedPeriodo],
@@ -1480,7 +1471,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                   handlePeriodoChange("mes", parseInt(e.target.value, 10))
                 }
               >
-                {sortedPeriodos.map((periodo) => (
+                {monthsForSelectedYear.map((periodo) => (
                   <option
                     key={`${periodo.anio}-${periodo.mes}`}
                     value={periodo.mes}
