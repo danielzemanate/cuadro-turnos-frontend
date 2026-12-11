@@ -11,7 +11,7 @@ export const DashboardContainer = styled.div`
 `;
 
 export const MainContent = styled.main`
-  padding: 2rem;
+  padding: 1.5rem 1rem;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
@@ -27,9 +27,9 @@ export const MainContent = styled.main`
 
 export const ModulesGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 1.5rem;
-  max-width: 1200px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 1.25rem;
+  max-width: 1150px;
   margin: 0 auto;
   width: 100%;
   box-sizing: border-box;
@@ -41,7 +41,7 @@ export const ModulesGrid = styled.div`
 
 export const ModuleCard = styled.div<{ bgColor?: string; hoverColor?: string }>`
   background-color: ${({ bgColor }) => bgColor || "#ffffff"};
-  padding: 2rem;
+  padding: 1.625rem 1rem;
   border-radius: 1rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   text-align: center;
@@ -64,32 +64,32 @@ export const ModuleCard = styled.div<{ bgColor?: string; hoverColor?: string }>`
 `;
 
 export const ModuleIcon = styled.div`
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 80px;
+  height: 68px;
 
   svg {
-    width: 50px !important;
-    height: 50px !important;
+    width: 45px !important;
+    height: 45px !important;
     color: #011e62;
   }
 
   @media screen and (max-width: ${BreakpointsUx.tabletMedium}) {
-    height: 56px;
-    margin-bottom: 0.75rem;
+    height: 44px;
+    margin-bottom: 0.5rem;
 
     svg {
-      width: 40px !important;
-      height: 40px !important;
+      width: 32px !important;
+      height: 32px !important;
     }
   }
 `;
 
 export const ModuleName = styled.h3`
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   font-weight: 600;
   color: #011e62;
   word-break: break-word;

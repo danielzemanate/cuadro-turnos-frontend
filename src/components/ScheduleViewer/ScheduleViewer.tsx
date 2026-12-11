@@ -22,7 +22,7 @@ import {
   FormCard,
   PageTitle,
   PageSubtitle,
-  SectionTitle,
+  ScheduleTitle,
   FormGrid,
   FormSelect,
   FormButton,
@@ -45,6 +45,7 @@ import {
   BackButton,
   DownloadButton,
   LoadingOverlay,
+  HintWrapper,
   InputField,
   SelectField,
   SupportStaffButton,
@@ -109,6 +110,7 @@ import {
   createEmptyInterval,
   IntervalHhMm,
   isValidScheduleIntervals,
+  roundedIntervalHours,
   toApiTime,
 } from "../../helpers/ScheduleIntervalHelper";
 
@@ -375,6 +377,10 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   const [intervalForm, setIntervalForm] = useState<IntervalHhMm[]>([
     createEmptyInterval(),
   ]);
+  // Horas guardadas con intervalo (CE puede ser 8 a 8,5) hasta que el cuadro se recargue
+  const [intervalHoursByCell, setIntervalHoursByCell] = useState<
+    Record<string, { sigla: string; horas: number }>
+  >({});
 
   // --- Novedades: tipo por celda (sigla) ---
   // Nota: solo hay 1 novedad por día y se guarda tipo_atencion en novedades
@@ -406,6 +412,30 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     (attentionTypes || []).forEach((a) => map.set(a.sigla, a));
     return map;
   }, [attentionTypes]);
+
+  /**
+   * Horas programadas de una celda en modo edición. Para siglas con intervalo
+   * (CE) manda lo calculado en el modal o lo ya guardado, no el valor fijo del tipo.
+   */
+  const resolveEditableProgrammedHours = useCallback(
+    (
+      cellKey: string,
+      selectedSigla: string,
+      backendSigla: string,
+      backendHoras: number,
+    ): number => {
+      const horasFromType = attentionMapBySigla.get(selectedSigla)?.horas ?? 0;
+      if (!requiresScheduleInterval(selectedSigla)) return horasFromType;
+
+      const saved = intervalHoursByCell[cellKey];
+      if (saved && saved.sigla === selectedSigla) return saved.horas;
+      if (selectedSigla === backendSigla && backendHoras > 0) {
+        return backendHoras;
+      }
+      return horasFromType;
+    },
+    [attentionMapBySigla, intervalHoursByCell],
+  );
 
   const MONTHS = useMemo(
     () => t("scheduleViewer.months", { returnObjects: true }) as string[],
@@ -458,10 +488,16 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       days.forEach((day) => {
         const key = `${person.id_usuario}-${day}`;
         const selectedSigla = attentionByCell[key] || "";
-        const horasFromType =
-          attentionMapBySigla.get(selectedSigla)?.horas ?? 0;
         const backendHoras = buckets[day]?.normal?.horas || 0;
-        const dayProgrammed = canEditTurnos ? horasFromType : backendHoras;
+        const backendSigla = buckets[day]?.normal?.tipo_atencion || "";
+        const dayProgrammed = canEditTurnos
+          ? resolveEditableProgrammedHours(
+              key,
+              selectedSigla,
+              backendSigla,
+              backendHoras,
+            )
+          : backendHoras;
 
         const noveltySigla =
           noveltyByCell[key] ??
@@ -513,7 +549,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   }, [
     allSchedulePeople,
     attentionByCell,
-    attentionMapBySigla,
+    resolveEditableProgrammedHours,
     canEditNoveltyDay,
     canEditTurnos,
     days,
@@ -805,6 +841,12 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         return;
       }
 
+      setIntervalHoursByCell((prev) => {
+        if (!(key in prev)) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
       dispatchThunk(editScheduleDay(payload));
     },
     [
@@ -833,9 +875,12 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       return;
     }
 
+    // Las horas de editar-dia son las calculadas con los intervalos (CE: 8 a 8,5), no el valor fijo del tipo
+    const horasCalculadas = roundedIntervalHours(intervalForm);
+
     const ok = await dispatchThunk(
       editScheduleDayWithInterval(
-        pendingIntervalEdit.payload,
+        { ...pendingIntervalEdit.payload, horas: horasCalculadas },
         intervalForm.map((item) => ({
           hora_inicio: toApiTime(item.horaInicio),
           hora_fin: toApiTime(item.horaFin),
@@ -845,6 +890,13 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     );
 
     if (ok) {
+      setIntervalHoursByCell((prev) => ({
+        ...prev,
+        [pendingIntervalEdit.cellKey]: {
+          sigla: pendingIntervalEdit.sigla,
+          horas: horasCalculadas,
+        },
+      }));
       setPendingIntervalEdit(null);
     } else {
       setAttentionByCell((prev) => ({
@@ -1263,10 +1315,16 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
             {days.map((day) => {
               const key = `${person.id_usuario}-${day}`;
               const selectedSigla = attentionByCell[key] || "";
-              const horasFromType =
-                attentionMapBySigla.get(selectedSigla)?.horas ?? 0;
               const backendHoras = dayBuckets[day]?.normal?.horas || 0;
-              const value = canEditTurnos ? horasFromType : backendHoras;
+              const backendSigla = dayBuckets[day]?.normal?.tipo_atencion || "";
+              const value = canEditTurnos
+                ? resolveEditableProgrammedHours(
+                    key,
+                    selectedSigla,
+                    backendSigla,
+                    backendHoras,
+                  )
+                : backendHoras;
 
               return (
                 <DataCell key={`hn-${person.id_usuario}-${day}`} $center>
@@ -1348,26 +1406,34 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                   return (
                     <DataCell key={`hnv-${person.id_usuario}-${day}`} $center>
                       {canEditDay ? (
-                        <InputField
-                          type="text"
-                          inputMode="decimal"
-                          $decimal
-                          value={noveltyHoursByCell[key] ?? ""}
-                          disabled={!canEditCell}
-                          placeholder={!canEditCell ? "Seleccione sigla" : ""}
-                          onChange={(e) =>
-                            handleNoveltyHoursChange(
-                              person.id_usuario,
-                              day,
-                              e.target.value,
-                            )
+                        <HintWrapper
+                          $hint={
+                            !canEditCell
+                              ? t("scheduleViewer.selectSiglaFirst")
+                              : undefined
                           }
-                          onBlur={() => handleNoveltyHoursBlur(person, day)}
-                          aria-label={`Horas novedad día ${day} - ${formatPersonName(
-                            person.nombre,
-                            person.apellidos,
-                          )}`}
-                        />
+                        >
+                          <InputField
+                            type="text"
+                            inputMode="decimal"
+                            $decimal
+                            value={noveltyHoursByCell[key] ?? ""}
+                            disabled={!canEditCell}
+                            placeholder={!canEditCell ? "-" : ""}
+                            onChange={(e) =>
+                              handleNoveltyHoursChange(
+                                person.id_usuario,
+                                day,
+                                e.target.value,
+                              )
+                            }
+                            onBlur={() => handleNoveltyHoursBlur(person, day)}
+                            aria-label={`Horas novedad día ${day} - ${formatPersonName(
+                              person.nombre,
+                              person.apellidos,
+                            )}`}
+                          />
+                        </HintWrapper>
                       ) : (
                         formatSignedDecimal(backendHoras)
                       )}
@@ -1388,7 +1454,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     },
     [
       attentionByCell,
-      attentionMapBySigla,
+      resolveEditableProgrammedHours,
       attentionTypes,
       canEditNoveltyDay,
       canEditTurnos,
@@ -1465,6 +1531,22 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
 
             <FormGrid $columns={forceMunicipio ? 4 : 5}>
               <FormSelect
+                aria-label="Año"
+                value={formState.selectedPeriodo?.anio ?? ""}
+                onChange={(e) =>
+                  handlePeriodoChange("anio", parseInt(e.target.value, 10))
+                }
+              >
+                {Array.from(new Set(sortedPeriodos.map((p) => p.anio))).map(
+                  (anio) => (
+                    <option key={anio} value={anio}>
+                      {anio}
+                    </option>
+                  ),
+                )}
+              </FormSelect>
+
+              <FormSelect
                 aria-label="Mes"
                 value={formState.selectedPeriodo?.mes ?? ""}
                 onChange={(e) =>
@@ -1479,22 +1561,6 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                     {MONTHS[(periodo.mes - 1 + 12) % 12]}
                   </option>
                 ))}
-              </FormSelect>
-
-              <FormSelect
-                aria-label="Año"
-                value={formState.selectedPeriodo?.anio ?? ""}
-                onChange={(e) =>
-                  handlePeriodoChange("anio", parseInt(e.target.value, 10))
-                }
-              >
-                {Array.from(new Set(sortedPeriodos.map((p) => p.anio))).map(
-                  (anio) => (
-                    <option key={anio} value={anio}>
-                      {anio}
-                    </option>
-                  ),
-                )}
               </FormSelect>
 
               <FormSelect
@@ -1573,10 +1639,10 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
               <ArrowLeft size={18} />
             </BackButton>
 
-            <SectionTitle>
+            <ScheduleTitle>
               {siteHeader}
               <span>{MONTHS[monthIndex0]}</span>
-            </SectionTitle>
+            </ScheduleTitle>
 
             {!editable && hasScheduleData && (
               <DownloadButton
@@ -1744,12 +1810,12 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
           <TableSection>
             <TableHeader>
               <div />
-              <SectionTitle>
+              <ScheduleTitle>
                 {(
                   t("scheduleViewer.siauSectionTitle") ?? "SIAU – TIPOS"
                 ).toUpperCase()}
                 <span>{MONTHS[monthIndex0]}</span>
-              </SectionTitle>
+              </ScheduleTitle>
               <div />
             </TableHeader>
 
