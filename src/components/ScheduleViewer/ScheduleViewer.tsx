@@ -871,11 +871,11 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
 
   const handleConfirmIntervalEdit = useCallback(async () => {
     if (!pendingIntervalEdit) return;
-    if (!isValidScheduleIntervals(intervalForm, pendingIntervalEdit.sigla)) {
+    if (!isValidScheduleIntervals(intervalForm)) {
       return;
     }
 
-    // Las horas de editar-dia son las calculadas con los intervalos (CE: 8 a 8,5), no el valor fijo del tipo
+    // Las horas de editar-dia son las calculadas con los intervalos (CE), no el valor fijo del tipo
     const horasCalculadas = roundedIntervalHours(intervalForm);
 
     const ok = await dispatchThunk(
@@ -1855,8 +1855,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         onCancel={handleCancelIntervalEdit}
         loading={loading}
         confirmDisabled={
-          !pendingIntervalEdit ||
-          !isValidScheduleIntervals(intervalForm, pendingIntervalEdit.sigla)
+          !pendingIntervalEdit || !isValidScheduleIntervals(intervalForm)
         }
       />
     </PageContainer>
