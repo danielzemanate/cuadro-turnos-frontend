@@ -491,7 +491,7 @@ export const DataTable = styled.table`
   border-collapse: separate;
   border-spacing: 0;
   background: ${theme.colors.white};
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 
   ${media.md} {
     font-size: ${theme.fontSizes.xs};
@@ -520,7 +520,7 @@ export const HeaderCell = styled.th<{ $sticky?: boolean; $summary?: boolean }>`
   vertical-align: middle;
   min-width: 44px;
   max-width: 66px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 
   /* Sticky header (días del mes) */
   position: sticky;
@@ -676,7 +676,7 @@ export const HoursDataRow = styled.tr`
 
   ${DataCell} {
     color: ${theme.colors.textSecondary};
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
   }
 
   ${StaffNameCell} {
@@ -788,7 +788,7 @@ export const InputField = styled.input<{
   max-width: 100%;
   text-align: center;
   padding: ${theme.spacing.xs};
-  font-size: ${theme.fontSizes.xs};
+  font-size: 0.8125rem;
 
   transition:
     background-color 0.2s ease,
@@ -868,7 +868,7 @@ export const SelectField = styled.select`
   min-width: 50px;
   max-width: 50px;
   padding: ${theme.spacing.xs} ${theme.spacing.xs} !important;
-  font-size: 0.75rem !important;
+  font-size: 0.8125rem !important;
   text-align: center;
   text-align-last: center;
 

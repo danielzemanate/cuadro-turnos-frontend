@@ -1,6 +1,6 @@
 import {
-  INTERVAL_ALLOWED_HOURS,
   INTERVAL_EXTRA_STEP_MINUTES,
+  INTERVAL_STANDARD_HOURS,
   MIN_SCHEDULE_INTERVAL_HOURS,
 } from "../constants/schedule.constants";
 
@@ -17,18 +17,10 @@ export type IntervalHhMm = {
   horaFin: string;
 };
 
-/** Rango de horas permitido según sigla (CE = 8 a 8,5). */
-export const intervalHoursRangeForSigla = (
-  sigla: string,
-): { min: number; max: number } =>
-  INTERVAL_ALLOWED_HOURS[sigla as keyof typeof INTERVAL_ALLOWED_HOURS] ?? {
-    min: MIN_SCHEDULE_INTERVAL_HOURS,
-    max: MIN_SCHEDULE_INTERVAL_HOURS,
-  };
-
-/** Jornada estándar según sigla (mínimo del rango; CE = 8). */
+/** Jornada estándar según sigla (CE = 8). Por encima no hay tope; solo pasos de 15 min. */
 export const requiredIntervalHoursForSigla = (sigla: string): number =>
-  intervalHoursRangeForSigla(sigla).min;
+  INTERVAL_STANDARD_HOURS[sigla as keyof typeof INTERVAL_STANDARD_HOURS] ??
+  MIN_SCHEDULE_INTERVAL_HOURS;
 
 /** Horas totales de los intervalos, redondeadas a 2 decimales (valor que se envía a editar-dia). */
 export const roundedIntervalHours = (intervals: IntervalHhMm[]): number =>
@@ -88,11 +80,10 @@ export const totalIntervalHours = (intervals: IntervalHhMm[]): number =>
     0,
   );
 
-/** Cada intervalo: fin > inicio; el siguiente no puede empezar antes del fin del anterior; total dentro del rango. */
+/** Cada intervalo: fin > inicio; secuencia; total en bloques de 15 min (sin mínimo ni tope). */
 export const getScheduleIntervalsValidationError = (
   intervals: IntervalHhMm[],
-  sigla: string,
-): "empty" | "row" | "sequence" | "total" | "step" | null => {
+): "empty" | "row" | "sequence" | "step" | null => {
   if (!intervals.length) return "empty";
 
   for (const item of intervals) {
@@ -107,36 +98,28 @@ export const getScheduleIntervalsValidationError = (
     }
   }
 
-  const { min, max } = intervalHoursRangeForSigla(sigla);
   const totalMinutes = Math.round(totalIntervalHours(intervals) * 60);
-  if (totalMinutes < Math.round(min * 60)) return "total";
-  if (totalMinutes > Math.round(max * 60)) return "total";
-  if (
-    (totalMinutes - Math.round(min * 60)) % INTERVAL_EXTRA_STEP_MINUTES !==
-    0
-  ) {
+  if (totalMinutes <= 0 || totalMinutes % INTERVAL_EXTRA_STEP_MINUTES !== 0) {
     return "step";
   }
 
   return null;
 };
 
-/** True si el total es válido pero supera la jornada estándar (p. ej. CE entre 8 y 8,5 h). */
+/** True si el total es válido pero supera la jornada estándar (p. ej. CE > 8 h). */
 export const intervalsExceedStandardHours = (
   intervals: IntervalHhMm[],
   sigla: string,
 ): boolean => {
-  if (getScheduleIntervalsValidationError(intervals, sigla) !== null) {
+  if (getScheduleIntervalsValidationError(intervals) !== null) {
     return false;
   }
-  const { min } = intervalHoursRangeForSigla(sigla);
+  const min = requiredIntervalHoursForSigla(sigla);
   return Math.round(totalIntervalHours(intervals) * 60) > Math.round(min * 60);
 };
 
-export const isValidScheduleIntervals = (
-  intervals: IntervalHhMm[],
-  sigla: string,
-): boolean => getScheduleIntervalsValidationError(intervals, sigla) === null;
+export const isValidScheduleIntervals = (intervals: IntervalHhMm[]): boolean =>
+  getScheduleIntervalsValidationError(intervals) === null;
 
 export const createEmptyInterval = (sigla?: string): IntervalHhMm => {
   const hours = sigla ? requiredIntervalHoursForSigla(sigla) : 8;

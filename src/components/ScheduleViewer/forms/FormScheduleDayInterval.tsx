@@ -9,10 +9,10 @@ import {
   getScheduleIntervalsValidationError,
   hoursBetweenHhMm,
   IntervalHhMm,
-  intervalHoursRangeForSigla,
   intervalsExceedStandardHours,
   isValidScheduleIntervals,
   Meridiem,
+  requiredIntervalHoursForSigla,
   Time12,
   toMinutes,
   totalIntervalHours,
@@ -263,10 +263,10 @@ export const FormScheduleDayInterval: React.FC<
   FormScheduleDayIntervalProps
 > = ({ sigla, values, onChange }) => {
   const { t } = useTranslation();
-  const { min: minHours, max: maxHours } = intervalHoursRangeForSigla(sigla);
+  const standardHours = requiredIntervalHoursForSigla(sigla);
   const total = totalIntervalHours(values);
-  const valid = isValidScheduleIntervals(values, sigla);
-  const errorCode = getScheduleIntervalsValidationError(values, sigla);
+  const valid = isValidScheduleIntervals(values);
+  const errorCode = getScheduleIntervalsValidationError(values);
   const exceedsStandard = intervalsExceedStandardHours(values, sigla);
 
   const updateAt = (index: number, patch: Partial<IntervalHhMm>) => {
@@ -303,33 +303,22 @@ export const FormScheduleDayInterval: React.FC<
     onChange(values.filter((_, i) => i !== index));
   };
 
-  const minLabel = formatSignedDecimal(minHours);
-  const maxLabel = formatSignedDecimal(maxHours);
+  const standardLabel = formatSignedDecimal(standardHours);
 
   const errorMessage =
-    errorCode === "total"
-      ? t("scheduleViewer.interval.rangeHoursError", {
-          sigla,
-          min: minLabel,
-          max: maxLabel,
-        })
-      : errorCode === "step"
-        ? t("scheduleViewer.interval.stepError", { min: minLabel })
-        : errorCode === "sequence"
-          ? t("scheduleViewer.interval.sequenceError")
-          : errorCode === "row"
-            ? t("scheduleViewer.interval.rowError")
-            : errorCode
-              ? t("scheduleViewer.interval.minHoursError")
-              : null;
+    errorCode === "step"
+      ? t("scheduleViewer.interval.stepError")
+      : errorCode === "sequence"
+        ? t("scheduleViewer.interval.sequenceError")
+        : errorCode === "row"
+          ? t("scheduleViewer.interval.rowError")
+          : null;
 
   return (
     <>
       <Hint>
         {t("scheduleViewer.interval.description", {
           sigla,
-          min: minLabel,
-          max: maxLabel,
         })}
       </Hint>
 
@@ -399,8 +388,6 @@ export const FormScheduleDayInterval: React.FC<
         <TotalMeta>
           {t("scheduleViewer.interval.totalDuration", {
             hours: Number.isFinite(total) ? formatSignedDecimal(total) : "0",
-            min: minLabel,
-            max: maxLabel,
           })}
         </TotalMeta>
       </FooterRow>
@@ -409,7 +396,7 @@ export const FormScheduleDayInterval: React.FC<
         <WarningText role="alert">
           {t("scheduleViewer.interval.exceedsWarning", {
             hours: formatSignedDecimal(total),
-            standard: minLabel,
+            standard: standardLabel,
           })}
         </WarningText>
       )}

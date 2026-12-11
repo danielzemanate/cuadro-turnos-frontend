@@ -39,19 +39,16 @@ export const INTERVAL_REQUIRED_SIGLAS = ["CE"] as const;
 export type IntervalRequiredSigla = (typeof INTERVAL_REQUIRED_SIGLAS)[number];
 
 /**
- * Rango de horas permitido por sigla. `min` es la jornada estándar: por encima
- * de `min` (hasta `max`) se permite guardar, pero el modal muestra una alerta.
+ * Jornada estándar por sigla (solo para la alerta al superarlas).
+ * El total de CE no tiene mínimo ni tope; va en bloques de 15 min.
  */
-export const INTERVAL_ALLOWED_HOURS: Record<
-  IntervalRequiredSigla,
-  { min: number; max: number }
-> = {
-  CE: { min: 8, max: 8.5 },
+export const INTERVAL_STANDARD_HOURS: Record<IntervalRequiredSigla, number> = {
+  CE: 8,
 };
 
 export const MIN_SCHEDULE_INTERVAL_HOURS = 8;
 
-/** Lo que exceda la jornada estándar debe ir en bloques de este tamaño (8:15, 8:30). */
+/** El total de horas del intervalo CE debe ser múltiplo de este tamaño. */
 export const INTERVAL_EXTRA_STEP_MINUTES = 15;
 
 /**
