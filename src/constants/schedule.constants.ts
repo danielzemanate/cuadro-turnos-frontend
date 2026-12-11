@@ -38,12 +38,21 @@ export const INTERVAL_REQUIRED_SIGLAS = ["CE"] as const;
 
 export type IntervalRequiredSigla = (typeof INTERVAL_REQUIRED_SIGLAS)[number];
 
-/** Horas exactas por sigla (ni más ni menos). */
-export const INTERVAL_REQUIRED_HOURS: Record<IntervalRequiredSigla, number> = {
-  CE: 8,
+/**
+ * Rango de horas permitido por sigla. `min` es la jornada estándar: por encima
+ * de `min` (hasta `max`) se permite guardar, pero el modal muestra una alerta.
+ */
+export const INTERVAL_ALLOWED_HOURS: Record<
+  IntervalRequiredSigla,
+  { min: number; max: number }
+> = {
+  CE: { min: 8, max: 8.5 },
 };
 
 export const MIN_SCHEDULE_INTERVAL_HOURS = 8;
+
+/** Lo que exceda la jornada estándar debe ir en bloques de este tamaño (8:15, 8:30). */
+export const INTERVAL_EXTRA_STEP_MINUTES = 15;
 
 /**
  * Días del mes calendario actual en los que Visualización permite editar

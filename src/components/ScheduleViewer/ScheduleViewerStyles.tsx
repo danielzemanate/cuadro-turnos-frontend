@@ -194,7 +194,7 @@ const inputBase = css`
 
 export const PageContainer = styled.div`
   min-height: 100vh;
-  padding: ${theme.spacing["2xl"]};
+  padding: ${theme.spacing.lg} ${theme.spacing.sm};
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -207,7 +207,7 @@ export const PageContainer = styled.div`
 
 export const ContentWrapper = styled.div`
   width: 100%;
-  max-width: 1400px;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: ${theme.spacing.xl};
@@ -263,32 +263,29 @@ export const PageSubtitle = styled.p`
   }
 `;
 
-export const SectionTitle = styled.h2`
+/** Titulo compacto del cuadro: sitio y mes en una sola linea. */
+export const ScheduleTitle = styled.h2`
   margin: 0;
-  font-size: ${theme.fontSizes["4xl"]};
+  font-size: ${theme.fontSizes.xl};
   font-weight: ${theme.fontWeights.extrabold};
+  letter-spacing: 0.4px;
   color: ${theme.colors.textPrimary};
   text-align: center;
 
   span {
-    display: block;
-    font-size: ${theme.fontSizes["3xl"]};
-    margin-top: ${theme.spacing.xs};
-  }
+    font-size: ${theme.fontSizes.xl};
+    color: ${theme.colors.textSecondary};
 
-  ${media.md} {
-    font-size: ${theme.fontSizes["3xl"]};
-
-    span {
-      font-size: ${theme.fontSizes["2xl"]};
+    &::before {
+      content: " · ";
     }
   }
 
   ${media.sm} {
-    font-size: ${theme.fontSizes["2xl"]};
+    font-size: ${theme.fontSizes.base};
 
     span {
-      font-size: ${theme.fontSizes.xl};
+      font-size: ${theme.fontSizes.base};
     }
   }
 `;
@@ -380,14 +377,14 @@ export const TableSection = styled.div`
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: ${theme.spacing.lg};
+  gap: ${theme.spacing.md};
 `;
 
 export const TableHeader = styled.div`
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: ${theme.spacing.md};
+  gap: ${theme.spacing.sm};
   width: 100%;
   position: relative;
 
@@ -408,7 +405,7 @@ export const TableControls = styled.div`
   display: flex;
   align-items: center;
   gap: ${theme.spacing.xl};
-  margin: ${theme.spacing.md} 0 ${theme.spacing.sm} 0;
+  margin: ${theme.spacing.xs} 0;
 
   ${media.md} {
     gap: ${theme.spacing.lg};
@@ -451,7 +448,7 @@ export const TableContainer = styled.div`
   max-width: 100%;
 
   /* Scroll vertical + horizontal dentro del contenedor */
-  max-height: calc(100vh - 260px); /* ajusta este valor a tu layout */
+  max-height: calc(100vh - 205px);
   overflow: auto;
 
   border-radius: ${theme.borderRadius.md};
@@ -494,7 +491,7 @@ export const DataTable = styled.table`
   border-collapse: separate;
   border-spacing: 0;
   background: ${theme.colors.white};
-  font-size: ${theme.fontSizes.sm};
+  font-size: 0.75rem;
 
   ${media.md} {
     font-size: ${theme.fontSizes.xs};
@@ -521,9 +518,9 @@ export const HeaderCell = styled.th<{ $sticky?: boolean; $summary?: boolean }>`
   text-align: center;
   white-space: nowrap;
   vertical-align: middle;
-  min-width: 50px;
-  max-width: 80px;
-  font-size: ${theme.fontSizes.sm};
+  min-width: 44px;
+  max-width: 66px;
+  font-size: 0.75rem;
 
   /* Sticky header (días del mes) */
   position: sticky;
@@ -576,8 +573,8 @@ export const HeaderCell = styled.th<{ $sticky?: boolean; $summary?: boolean }>`
   ${(props) =>
     props.$summary &&
     css`
-      min-width: 96px;
-      max-width: 128px;
+      min-width: 84px;
+      max-width: 116px;
       white-space: normal;
       line-height: 1.2;
       background: ${theme.colors.totalBgDark};
@@ -599,8 +596,8 @@ export const DataCell = styled.td<{ $center?: boolean; $summary?: boolean }>`
   border-bottom: 1px solid ${theme.colors.tableBorder};
   text-align: ${(props) => (props.$center ? "center" : "left")};
   color: ${theme.colors.textPrimary};
-  min-width: 50px;
-  max-width: 80px;
+  min-width: 44px;
+  max-width: 66px;
   position: relative;
   vertical-align: middle;
 
@@ -619,8 +616,8 @@ export const DataCell = styled.td<{ $center?: boolean; $summary?: boolean }>`
   ${(props) =>
     props.$summary &&
     css`
-      min-width: 72px;
-      max-width: 110px;
+      min-width: 64px;
+      max-width: 96px;
       font-weight: ${theme.fontWeights.bold};
       background: ${theme.colors.totalBg};
       border-left: 1px solid ${theme.colors.tableBorder};
@@ -649,8 +646,8 @@ export const StaffNameCell = styled.td`
   /* Por debajo del header sticky */
   z-index: 15;
 
-  min-width: 180px;
-  max-width: 220px;
+  min-width: 170px;
+  max-width: 210px;
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -679,7 +676,7 @@ export const HoursDataRow = styled.tr`
 
   ${DataCell} {
     color: ${theme.colors.textSecondary};
-    font-size: ${theme.fontSizes.sm};
+    font-size: 0.75rem;
   }
 
   ${StaffNameCell} {
@@ -730,8 +727,9 @@ export const TotalDataRow = styled.tr`
 
 export const ActionButton = styled.button`
   ${buttonBase}
-  padding: ${theme.spacing.sm} ${theme.spacing.md};
-  font-size: ${theme.fontSizes.sm};
+  padding: ${theme.spacing.xs} ${theme.spacing.md};
+  font-size: ${theme.fontSizes.xs};
+  min-height: 32px;
 `;
 
 export const BackButton = styled(ActionButton)`
@@ -785,10 +783,12 @@ export const InputField = styled.input<{
   $decimal?: boolean;
 }>`
   ${inputBase}
-  width: ${(props) => (props.$decimal ? "4.75rem" : "60px")};
+  box-sizing: border-box;
+  width: ${(props) => (props.$decimal ? "3.5rem" : "3.25rem")};
+  max-width: 100%;
   text-align: center;
   padding: ${theme.spacing.xs};
-  font-size: ${theme.fontSizes.sm};
+  font-size: ${theme.fontSizes.xs};
 
   transition:
     background-color 0.2s ease,
@@ -827,13 +827,48 @@ export const InputField = styled.input<{
   }
 `;
 
+/** Envuelve un control y muestra un globo con la pista al pasar el mouse (sirve con controles deshabilitados). */
+export const HintWrapper = styled.span<{ $hint?: string }>`
+  position: relative;
+  display: inline-block;
+
+  ${(props) =>
+    props.$hint &&
+    css`
+      cursor: not-allowed;
+
+      &::after {
+        content: "${props.$hint.replace(/"/g, '\\"')}";
+        position: absolute;
+        bottom: calc(100% + 6px);
+        left: 50%;
+        transform: translateX(-50%);
+        padding: ${theme.spacing.xs} ${theme.spacing.sm};
+        border-radius: ${theme.borderRadius.sm};
+        background: ${theme.colors.textPrimary};
+        color: ${theme.colors.white};
+        font-size: ${theme.fontSizes.xs};
+        font-weight: ${theme.fontWeights.normal};
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        z-index: 100;
+      }
+
+      &:hover::after {
+        opacity: 1;
+      }
+    `}
+`;
+
 export const SelectField = styled.select`
   ${inputBase}
-  width: 55px !important;
-  min-width: 55px;
-  max-width: 55px;
+  width: 50px !important;
+  min-width: 50px;
+  max-width: 50px;
   padding: ${theme.spacing.xs} ${theme.spacing.xs} !important;
-  font-size: ${theme.fontSizes.sm} !important;
+  font-size: 0.75rem !important;
   text-align: center;
   text-align-last: center;
 

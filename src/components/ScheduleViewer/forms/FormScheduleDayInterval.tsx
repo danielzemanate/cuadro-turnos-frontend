@@ -9,13 +9,15 @@ import {
   getScheduleIntervalsValidationError,
   hoursBetweenHhMm,
   IntervalHhMm,
+  intervalHoursRangeForSigla,
+  intervalsExceedStandardHours,
   isValidScheduleIntervals,
   Meridiem,
-  requiredIntervalHoursForSigla,
   Time12,
   toMinutes,
   totalIntervalHours,
 } from "../../../helpers/ScheduleIntervalHelper";
+import { formatSignedDecimal } from "../../../helpers/ScheduleHelper";
 
 const Hint = styled.p`
   margin: 0 0 0.75rem;
@@ -165,6 +167,17 @@ const ErrorText = styled.span`
   font-size: 0.75rem;
 `;
 
+const WarningText = styled.div`
+  margin-top: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #fed7aa;
+  border-radius: 0.5rem;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 0.8rem;
+  line-height: 1.4;
+`;
+
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => i + 1);
 const MINUTES = Array.from({ length: 60 }, (_, i) => i);
 const MERIDIEMS: Meridiem[] = ["AM", "PM"];
@@ -250,10 +263,11 @@ export const FormScheduleDayInterval: React.FC<
   FormScheduleDayIntervalProps
 > = ({ sigla, values, onChange }) => {
   const { t } = useTranslation();
-  const requiredHours = requiredIntervalHoursForSigla(sigla);
+  const { min: minHours, max: maxHours } = intervalHoursRangeForSigla(sigla);
   const total = totalIntervalHours(values);
   const valid = isValidScheduleIntervals(values, sigla);
   const errorCode = getScheduleIntervalsValidationError(values, sigla);
+  const exceedsStandard = intervalsExceedStandardHours(values, sigla);
 
   const updateAt = (index: number, patch: Partial<IntervalHhMm>) => {
     const next = values.map((item, i) =>
@@ -289,28 +303,33 @@ export const FormScheduleDayInterval: React.FC<
     onChange(values.filter((_, i) => i !== index));
   };
 
+  const minLabel = formatSignedDecimal(minHours);
+  const maxLabel = formatSignedDecimal(maxHours);
+
   const errorMessage =
     errorCode === "total"
-      ? t("scheduleViewer.interval.exactHoursError", {
-          hours: requiredHours,
+      ? t("scheduleViewer.interval.rangeHoursError", {
           sigla,
+          min: minLabel,
+          max: maxLabel,
         })
-      : errorCode === "sequence"
-        ? t("scheduleViewer.interval.sequenceError")
-        : errorCode === "row"
-          ? t("scheduleViewer.interval.rowError")
-          : errorCode
-            ? t("scheduleViewer.interval.minHoursError", {
-                hours: requiredHours,
-              })
-            : null;
+      : errorCode === "step"
+        ? t("scheduleViewer.interval.stepError", { min: minLabel })
+        : errorCode === "sequence"
+          ? t("scheduleViewer.interval.sequenceError")
+          : errorCode === "row"
+            ? t("scheduleViewer.interval.rowError")
+            : errorCode
+              ? t("scheduleViewer.interval.minHoursError")
+              : null;
 
   return (
     <>
       <Hint>
         {t("scheduleViewer.interval.description", {
           sigla,
-          hours: requiredHours,
+          min: minLabel,
+          max: maxLabel,
         })}
       </Hint>
 
@@ -362,7 +381,9 @@ export const FormScheduleDayInterval: React.FC<
               </Row>
               <RowMeta>
                 {t("scheduleViewer.interval.duration", {
-                  hours: Number.isFinite(duration) ? duration.toFixed(1) : "0",
+                  hours: Number.isFinite(duration)
+                    ? formatSignedDecimal(duration)
+                    : "0",
                 })}
               </RowMeta>
             </IntervalCard>
@@ -377,11 +398,21 @@ export const FormScheduleDayInterval: React.FC<
         </AddButton>
         <TotalMeta>
           {t("scheduleViewer.interval.totalDuration", {
-            hours: Number.isFinite(total) ? total.toFixed(1) : "0",
-            required: requiredHours,
+            hours: Number.isFinite(total) ? formatSignedDecimal(total) : "0",
+            min: minLabel,
+            max: maxLabel,
           })}
         </TotalMeta>
       </FooterRow>
+
+      {exceedsStandard && (
+        <WarningText role="alert">
+          {t("scheduleViewer.interval.exceedsWarning", {
+            hours: formatSignedDecimal(total),
+            standard: minLabel,
+          })}
+        </WarningText>
+      )}
 
       {!valid && errorMessage && <ErrorText>{errorMessage}</ErrorText>}
     </>
