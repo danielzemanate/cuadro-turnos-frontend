@@ -14,6 +14,18 @@ export const Title = styled.h3`
   font-weight: 700;
 `;
 
+export const PrivacyNotice = styled.p`
+  margin: 0 0 0.9rem 0;
+  color: #374151;
+  font-size: 0.875rem;
+  line-height: 1.4;
+
+  a {
+    color: #0f2167;
+    font-weight: 600;
+  }
+`;
+
 export const Grid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

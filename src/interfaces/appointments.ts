@@ -12,6 +12,8 @@ export interface IAppointment {
   codigo_confirmacion: string;
   id_paciente: number;
   paciente: string;
+  tipo_documento?: string;
+  numero_documento?: string;
   categoria_paciente: string;
   id_personal_salud: number;
   nombre_medico: string;

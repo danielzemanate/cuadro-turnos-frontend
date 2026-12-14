@@ -150,10 +150,40 @@ export const periodosForYear = <T extends { anio: number; mes: number }>(
   return periodos.filter((p) => p.anio === anio);
 };
 
+/** Números de mes que existen en algún año de las opciones. */
+export const mesesDisponibles = <T extends { anio: number; mes: number }>(
+  periodos: T[],
+): number[] =>
+  Array.from(new Set(periodos.map((p) => p.mes))).sort((a, b) => a - b);
+
+const periodoExists = <T extends { anio: number; mes: number }>(
+  periodos: T[],
+  periodo: T | null | undefined,
+): periodo is T =>
+  !!periodo &&
+  periodos.some((p) => p.anio === periodo.anio && p.mes === periodo.mes);
+
+const nearestPeriodoForMonth = <T extends { anio: number; mes: number }>(
+  periodos: T[],
+  mes: number,
+  fromYear: number | null | undefined,
+): T | null => {
+  const matches = periodos.filter((p) => p.mes === mes);
+  if (!matches.length) return null;
+  if (fromYear == null) return matches[0];
+  return [...matches].sort(
+    (a, b) =>
+      Math.abs(a.anio - fromYear) - Math.abs(b.anio - fromYear) ||
+      a.anio - b.anio,
+  )[0];
+};
+
 /**
  * Resuelve el periodo al cambiar año o mes.
+ * Siempre devuelve una combinación año/mes presente en las opciones.
  * - Año: conserva el mes si existe en el nuevo año; si no, el primer mes de ese año.
- * - Mes: exige coincidencia exacta año+mes (no cae a otro año).
+ * - Mes: si el año actual no tiene ese mes, usa el año disponible más cercano
+ *   que sí lo tenga (diciembre 2026 + enero → enero 2027).
  */
 export const resolvePeriodoSelection = <
   T extends { anio: number; mes: number },
@@ -170,44 +200,41 @@ export const resolvePeriodoSelection = <
       ? periodos.find((p) => p.anio === value && p.mes === current.mes)
       : undefined;
     if (sameMonth) return sameMonth;
-    return periodos.find((p) => p.anio === value) ?? null;
+    return (
+      periodos.find((p) => p.anio === value) ??
+      (periodoExists(periodos, current) ? current : periodos[0])
+    );
   }
 
   const year = current?.anio ?? periodos[0].anio;
-  return periodos.find((p) => p.anio === year && p.mes === value) ?? null;
+  const sameYear = periodos.find((p) => p.anio === year && p.mes === value);
+  if (sameYear) return sameYear;
+
+  return (
+    nearestPeriodoForMonth(periodos, value, year) ??
+    (periodoExists(periodos, current) ? current : periodos[0])
+  );
 };
 
-/** @deprecated Preferir resolvePeriodoSelection; los fallbacks cruzados mezclan años. */
+/**
+ * Busca año/mes exacto. Si no existe, usa el mismo mes en el año disponible
+ * más cercano. Nunca devuelve una combinación ausente de `periodos`.
+ */
 export const findPeriodo = <T extends { anio: number; mes: number }>(
   periodos: T[],
   targetYear: number,
   targetMonth: number,
-  fallbackYear?: number,
-  fallbackMonth?: number,
 ): T | null => {
+  if (!periodos.length) return null;
   const exactMatch = periodos.find(
     (p) => p.anio === targetYear && p.mes === targetMonth,
   );
   if (exactMatch) return exactMatch;
-
-  if (fallbackYear !== undefined) {
-    const yearMatch = periodos.find(
-      (p) => p.anio === fallbackYear && p.mes === targetMonth,
-    );
-    if (yearMatch) return yearMatch;
-  }
-
-  if (fallbackMonth !== undefined) {
-    const monthMatch = periodos.find(
-      (p) => p.anio === targetYear && p.mes === fallbackMonth,
-    );
-    if (monthMatch) return monthMatch;
-  }
-
-  const byYear = periodos.find((p) => p.anio === targetYear);
-  if (byYear) return byYear;
-
-  return null;
+  return (
+    nearestPeriodoForMonth(periodos, targetMonth, targetYear) ??
+    periodos.find((p) => p.anio === targetYear) ??
+    periodos[0]
+  );
 };
 
 const scheduleFileSlug = (value: string): string => {

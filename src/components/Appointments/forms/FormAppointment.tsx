@@ -21,6 +21,7 @@ import {
   Field,
   Ghost,
   Grid,
+  PrivacyNotice,
   Input,
   Label,
   Primary,
@@ -141,6 +142,16 @@ const FormAppointment: React.FC<Props> = ({
     <form onSubmit={handleSubmit} noValidate>
       <Card>
         <Title>{t("appointments.form.newTitle")}</Title>
+        <PrivacyNotice>
+          {t("appointments.form.privacyIntro")}{" "}
+          <a
+            href="/politica-privacidad"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("login.privacyLink")}
+          </a>
+        </PrivacyNotice>
 
         <Grid>
           <Field>
