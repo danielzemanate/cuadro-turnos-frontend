@@ -45,8 +45,22 @@ export interface IOptionsResponse {
    * Solo lo envía `opciones-editables`. Vacío en la vista de solo lectura.
    */
   periodos_permiso?: Periodo[];
+  /**
+   * Permisos especiales vigentes con su alcance: cuadro, tipo de personal,
+   * municipio y si autorizan novedades. Si viene, manda sobre `periodos_permiso`.
+   */
+  permisos_especiales?: PermisoEspecialAlcance[];
   tipos_personal_salud: TipoPersonalSalud[];
   municipios: Municipio[];
+}
+
+export interface PermisoEspecialAlcance {
+  anio: number;
+  mes: number;
+  id_cuadro_mes: number;
+  id_tipo_personal_salud: number;
+  id_municipio: number;
+  es_novedad: boolean;
 }
 
 export interface Periodo {
