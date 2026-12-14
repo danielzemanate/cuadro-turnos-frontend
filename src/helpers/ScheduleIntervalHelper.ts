@@ -22,9 +22,16 @@ export const requiredIntervalHoursForSigla = (sigla: string): number =>
   INTERVAL_STANDARD_HOURS[sigla as keyof typeof INTERVAL_STANDARD_HOURS] ??
   MIN_SCHEDULE_INTERVAL_HOURS;
 
-/** Horas totales de los intervalos, redondeadas a 2 decimales (valor que se envía a editar-dia). */
-export const roundedIntervalHours = (intervals: IntervalHhMm[]): number =>
-  Math.round(totalIntervalHours(intervals) * 100) / 100;
+/** Suma los minutos de los intervalos, divide entre 60 y redondea a 2 decimales. */
+export const roundedIntervalHours = (intervals: IntervalHhMm[]): number => {
+  const minutes = intervals.reduce((sum, item) => {
+    const start = toMinutes(item.horaInicio);
+    const end = toMinutes(item.horaFin);
+    if (start === null || end === null || end <= start) return sum;
+    return sum + (end - start);
+  }, 0);
+  return Math.round((minutes / 60) * 100) / 100;
+};
 
 /** Convierte "HH:MM" (24h) a formato API `HH:MM:SS.0000`. */
 export const toApiTime = (hhmm: string): string => {

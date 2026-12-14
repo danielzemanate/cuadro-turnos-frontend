@@ -18,7 +18,7 @@ import {
 import { RolesDatabase } from "../../constants/schedule.constants";
 import {
   sortPeriodos,
-  periodosForYear,
+  mesesDisponibles,
   resolvePeriodoSelection,
 } from "../../helpers/ScheduleHelper";
 import {
@@ -162,8 +162,8 @@ const ScheduleProgress: React.FC = () => {
   );
 
   const monthsForSelectedYear = useMemo(
-    () => periodosForYear(sortedPeriodos, selectedPeriodo?.anio),
-    [sortedPeriodos, selectedPeriodo?.anio],
+    () => mesesDisponibles(sortedPeriodos),
+    [sortedPeriodos],
   );
 
   const handlePeriodoChange = (field: "anio" | "mes", value: number) => {
@@ -230,9 +230,9 @@ const ScheduleProgress: React.FC = () => {
                   handlePeriodoChange("mes", parseInt(e.target.value, 10))
                 }
               >
-                {monthsForSelectedYear.map((p) => (
-                  <option key={`${p.anio}-${p.mes}`} value={p.mes}>
-                    {MONTHS[(p.mes - 1 + 12) % 12]}
+                {monthsForSelectedYear.map((mes) => (
+                  <option key={mes} value={mes}>
+                    {MONTHS[(mes - 1 + 12) % 12]}
                   </option>
                 ))}
               </ProgressSelect>

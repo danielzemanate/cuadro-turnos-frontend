@@ -295,6 +295,12 @@ const Appointments: React.FC = () => {
         header: t("appointments.columns.patient"),
       },
       {
+        key: "numero_documento",
+        header: t("appointments.columns.documentNumber"),
+        width: "130px",
+        render: (row) => row.numero_documento ?? "",
+      },
+      {
         key: "categoria_paciente",
         header: t("appointments.columns.category"),
         width: "100px",

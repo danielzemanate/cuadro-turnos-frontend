@@ -27,7 +27,7 @@ import {
 
 import {
   sortPeriodos,
-  periodosForYear,
+  mesesDisponibles,
   resolvePeriodoSelection,
 } from "../../helpers/ScheduleHelper";
 
@@ -157,8 +157,8 @@ const Reports: React.FC = () => {
   }, []);
 
   const monthsForSelectedYear = useMemo(
-    () => periodosForYear(sortedPeriodos, selectedPeriodo?.anio),
-    [sortedPeriodos, selectedPeriodo?.anio],
+    () => mesesDisponibles(sortedPeriodos),
+    [sortedPeriodos],
   );
 
   const handlePeriodoChange = useCallback(
@@ -408,9 +408,9 @@ const Reports: React.FC = () => {
                           )
                         }
                       >
-                        {monthsForSelectedYear.map((p) => (
-                          <option key={`${p.anio}-${p.mes}`} value={p.mes}>
-                            {MONTHS[(p.mes - 1 + 12) % 12]}
+                        {monthsForSelectedYear.map((mes) => (
+                          <option key={mes} value={mes}>
+                            {MONTHS[(mes - 1 + 12) % 12]}
                           </option>
                         ))}
                       </Select>

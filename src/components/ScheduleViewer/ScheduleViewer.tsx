@@ -85,7 +85,7 @@ import {
   sanitizeSignedDecimal,
   sumNoveltyHours,
   sortPeriodos,
-  periodosForYear,
+  mesesDisponibles,
   resolvePeriodoSelection,
   schedulePdfFilename,
 } from "../../helpers/ScheduleHelper";
@@ -478,8 +478,9 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   }, [attentionTypes]);
 
   /**
-   * Horas programadas de una celda en modo edición. Para siglas con intervalo
-   * (CE) manda lo calculado en el modal o lo ya guardado, no el valor fijo del tipo.
+   * Horas programadas de una celda. Si la sigla coincide con la guardada,
+   * se usan las horas de cuadros-mes. El valor del catálogo solo aplica
+   * mientras la sigla nueva todavía no está guardada.
    */
   const resolveEditableProgrammedHours = useCallback(
     (
@@ -488,15 +489,13 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       backendSigla: string,
       backendHoras: number,
     ): number => {
-      const horasFromType = attentionMapBySigla.get(selectedSigla)?.horas ?? 0;
-      if (!requiresScheduleInterval(selectedSigla)) return horasFromType;
-
-      const saved = intervalHoursByCell[cellKey];
-      if (saved && saved.sigla === selectedSigla) return saved.horas;
-      if (selectedSigla === backendSigla && backendHoras > 0) {
+      if (selectedSigla && selectedSigla === backendSigla) {
         return backendHoras;
       }
-      return horasFromType;
+      const saved = intervalHoursByCell[cellKey];
+      if (saved && saved.sigla === selectedSigla) return saved.horas;
+      if (!selectedSigla) return backendHoras;
+      return attentionMapBySigla.get(selectedSigla)?.horas ?? backendHoras;
     },
     [attentionMapBySigla, intervalHoursByCell],
   );
@@ -738,6 +737,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     setAttentionByCell(nextNormal);
     setNoveltyByCell(nextNovelty);
     setNoveltyHoursByCell(nextNoveltyHours);
+    setIntervalHoursByCell({});
   }, [monthData, days]);
 
   // Forzar ocultar toggle SIAU al entrar a modo editable, si no es Médico, o si es Personal Salud
@@ -798,8 +798,8 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
 
   // ===== Handlers =====
   const monthsForSelectedYear = useMemo(
-    () => periodosForYear(sortedPeriodos, formState.selectedPeriodo?.anio),
-    [sortedPeriodos, formState.selectedPeriodo?.anio],
+    () => mesesDisponibles(sortedPeriodos),
+    [sortedPeriodos],
   );
 
   const handlePeriodoChange = useCallback(
@@ -868,6 +868,20 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     }
   }, [dispatchThunk, editable, editableParams, showSupportStaff]);
 
+  const refetchMonthAfterEdit = useCallback(() => {
+    if (!isFormValid) return;
+    const municipioId = forceMunicipio ?? formState.selectedMunicipio!;
+    const params: IScheduleMonthParams = {
+      anio: formState.selectedPeriodo!.anio,
+      mes: formState.selectedPeriodo!.mes,
+      id_tipo_personal_salud: formState.selectedTipo!,
+      id_municipio: municipioId,
+    };
+    setTimeout(() => {
+      dispatchThunk(fetchScheduleByMonth(params));
+    }, 300);
+  }, [dispatchThunk, forceMunicipio, formState, isFormValid]);
+
   const handleAttentionChange = useCallback(
     (idUsuario: number, day: number, newSigla: string) => {
       if (!canEditTurnos) return;
@@ -911,7 +925,9 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         delete next[key];
         return next;
       });
-      dispatchThunk(editScheduleDay(payload));
+      void Promise.resolve(dispatchThunk(editScheduleDay(payload))).then(() => {
+        refetchMonthAfterEdit();
+      });
     },
     [
       attentionByCell,
@@ -920,6 +936,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       dispatchThunk,
       findSchedulePerson,
       isMedicoSelected,
+      refetchMonthAfterEdit,
       userData.user.id,
     ],
   );
@@ -969,7 +986,8 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       }));
       setPendingIntervalEdit(null);
     }
-  }, [dispatchThunk, intervalForm, pendingIntervalEdit]);
+    if (ok) refetchMonthAfterEdit();
+  }, [dispatchThunk, intervalForm, pendingIntervalEdit, refetchMonthAfterEdit]);
 
   // ===== NOVEDADES: sigla obligatoria; las horas se digitan (coma y negativos) =====
   const submitNovelty = useCallback(
@@ -995,9 +1013,17 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         editor_user_id: userData.user.id,
       };
 
-      dispatchThunk(editScheduleDay(payload));
+      void Promise.resolve(dispatchThunk(editScheduleDay(payload))).then(() => {
+        refetchMonthAfterEdit();
+      });
     },
-    [attentionMapBySigla, canEditNoveltyDay, dispatchThunk, userData.user.id],
+    [
+      attentionMapBySigla,
+      canEditNoveltyDay,
+      dispatchThunk,
+      refetchMonthAfterEdit,
+      userData.user.id,
+    ],
   );
 
   const handleNoveltyTypeChange = useCallback(
@@ -1140,20 +1166,6 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     MONTHS,
     monthIndex0,
   ]);
-
-  const refetchMonthAfterEdit = useCallback(() => {
-    if (!isFormValid) return;
-    const municipioId = forceMunicipio ?? formState.selectedMunicipio!;
-    const params: IScheduleMonthParams = {
-      anio: formState.selectedPeriodo!.anio,
-      mes: formState.selectedPeriodo!.mes,
-      id_tipo_personal_salud: formState.selectedTipo!,
-      id_municipio: municipioId,
-    };
-    setTimeout(() => {
-      dispatchThunk(fetchScheduleByMonth(params));
-    }, 300);
-  }, [dispatchThunk, forceMunicipio, formState, isFormValid]);
 
   // SIAU unmet handlers (por tipo/día)
   const handleSiauChange = useCallback(
@@ -1392,7 +1404,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
 
               return (
                 <DataCell key={`hn-${person.id_usuario}-${day}`} $center>
-                  {value}
+                  {formatSignedDecimal(Number(value) || 0)}
                 </DataCell>
               );
             })}
@@ -1617,12 +1629,9 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                   handlePeriodoChange("mes", parseInt(e.target.value, 10))
                 }
               >
-                {monthsForSelectedYear.map((periodo) => (
-                  <option
-                    key={`${periodo.anio}-${periodo.mes}`}
-                    value={periodo.mes}
-                  >
-                    {MONTHS[(periodo.mes - 1 + 12) % 12]}
+                {monthsForSelectedYear.map((mes) => (
+                  <option key={mes} value={mes}>
+                    {MONTHS[(mes - 1 + 12) % 12]}
                   </option>
                 ))}
               </FormSelect>

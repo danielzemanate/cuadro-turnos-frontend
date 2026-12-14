@@ -499,6 +499,7 @@
     "columns": {
       "code": "Código",
       "patient": "Paciente",
+      "documentNumber": "Número de documento",
       "category": "Categoría",
       "doctor": "Médico",
       "municipality": "Municipio",
@@ -534,6 +535,7 @@
     },
     "form": {
       "newTitle": "Nueva cita",
+      "privacyIntro": "Antes de registrar los datos personales, consulta la",
       "documentType": "Tipo de documento",
       "documentNumber": "Número de documento",
       "fullName": "Nombre completo",
