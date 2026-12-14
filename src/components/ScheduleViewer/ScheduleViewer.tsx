@@ -279,8 +279,8 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     selectedMonthValue !== null && selectedMonthValue < currentMonthValue;
   // Las ventanas normales del backend solo cubren el mes actual y los
   // siguientes, así que un mes pasado en las opciones editables solo puede
-  // venir de un permiso especial (respaldo si `periodos_permiso` no llega).
-  const hasSpecialPermitForSelectedMonth =
+  // venir de un permiso especial (respaldo si no llega el alcance del permiso).
+  const hasLegacyPermitForSelectedMonth =
     (options?.periodos_permiso ?? []).some(
       (periodo) =>
         periodo.anio === selectedPeriod?.anio &&
@@ -293,27 +293,89 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
           periodo.anio === selectedPeriod?.anio &&
           periodo.mes === selectedPeriod?.mes,
       ));
+
+  // Si el backend envía el alcance, el permiso solo aplica al cuadro elegido:
+  // mismo año, mes, tipo de personal y municipio. `es_novedad` separa turnos
+  // de novedades. Sin esa lista se conserva el respaldo por año y mes.
+  const hasScopedPermits = Array.isArray(options?.permisos_especiales);
+  const selectedMunicipioForPermit =
+    forceMunicipio ?? formState.selectedMunicipio;
+  const selectedTipoNombreForPermit = (
+    options?.tipos_personal_salud ?? []
+  ).find((tipo) => tipo.id === formState.selectedTipo)?.nombre;
+  const selectedMunicipioNombreForPermit = (options?.municipios ?? []).find(
+    (municipio) => municipio.id === selectedMunicipioForPermit,
+  )?.nombre;
+  const loadedCuadroMatchesSelection =
+    monthData != null &&
+    monthData.anio === selectedPeriod?.anio &&
+    monthData.mes === selectedPeriod?.mes &&
+    monthData.tipo_personal_salud === selectedTipoNombreForPermit &&
+    monthData.municipio === selectedMunicipioNombreForPermit;
+  const scopedPermitsForSelection = hasScopedPermits
+    ? (options?.permisos_especiales ?? []).filter((permiso) => {
+        if (
+          permiso.anio !== selectedPeriod?.anio ||
+          permiso.mes !== selectedPeriod?.mes
+        ) {
+          return false;
+        }
+        if (permiso.id_tipo_personal_salud !== formState.selectedTipo) {
+          return false;
+        }
+        if (permiso.id_municipio !== selectedMunicipioForPermit) {
+          return false;
+        }
+        if (
+          loadedCuadroMatchesSelection &&
+          monthData?.id_cuadro_mes != null &&
+          permiso.id_cuadro_mes !== monthData.id_cuadro_mes
+        ) {
+          return false;
+        }
+        return true;
+      })
+    : [];
+
+  const hasTurnosPermit = hasScopedPermits
+    ? scopedPermitsForSelection.some((permiso) => !permiso.es_novedad)
+    : hasLegacyPermitForSelectedMonth;
+  const hasNoveltyPermit = hasScopedPermits
+    ? scopedPermitsForSelection.some((permiso) => permiso.es_novedad)
+    : hasLegacyPermitForSelectedMonth;
+  // Pacientes no forman parte del permiso de novedades. Con alcance, solo el
+  // permiso de turnos del mismo cuadro los habilita fuera de la ventana normal.
+  const hasPatientsPermit = hasScopedPermits
+    ? hasTurnosPermit
+    : hasLegacyPermitForSelectedMonth;
+
   const canEditTurnos =
     editable &&
     (isFutureSelectedMonth ||
       (isCurrentSelectedMonth &&
         todayDay <= CURRENT_MONTH_TURNOS_EDIT_THROUGH_DAY) ||
-      hasSpecialPermitForSelectedMonth);
+      hasTurnosPermit);
 
-  // Permiso especial vigente en Editar Turnos: el cuadro de ese mes se edita
-  // completo (turnos, novedades y total pacientes, todos los días), sin las
-  // restricciones por fecha del mes en curso.
-  const hasFullEditPermit = editable && hasSpecialPermitForSelectedMonth;
+  // Permiso de turnos vigente en Editar Turnos: ese cuadro se edita completo
+  // en la fila de siglas, todos los días, sin las restricciones por fecha.
+  const hasFullEditPermit = editable && hasTurnosPermit;
+  const hasNoveltyEditPermit = editable && hasNoveltyPermit;
+  const hasPatientsEditPermit = editable && hasPatientsPermit;
 
-  // Novedades: Editar Turnos = mes actual o mes con permiso especial; Visualización = cualquier mes (Personal Salud solo lectura).
+  // Novedades: Editar Turnos = mes actual o permiso de novedades de ese cuadro.
+  // Un permiso solo de turnos no abre novedades fuera de la ventana normal.
   const canShowNoveltyToggle =
-    !editable || isCurrentSelectedMonth || hasFullEditPermit;
+    !editable ||
+    isCurrentSelectedMonth ||
+    hasNoveltyEditPermit ||
+    (!hasScopedPermits && hasFullEditPermit);
 
   const canEditNoveltyDay = useCallback(
     (day: number) => {
       if (isPersonalSaludRole) return false;
       if (editable) {
-        if (hasFullEditPermit) return true;
+        if (hasNoveltyEditPermit) return true;
+        if (!hasScopedPermits && hasFullEditPermit) return true;
         return isCurrentSelectedMonth && day <= todayDay;
       }
       return canEditPreviousMonthInViewer;
@@ -321,6 +383,8 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     [
       isPersonalSaludRole,
       editable,
+      hasNoveltyEditPermit,
+      hasScopedPermits,
       hasFullEditPermit,
       isCurrentSelectedMonth,
       canEditPreviousMonthInViewer,
@@ -332,13 +396,13 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   // En Visualización el diligenciador edita meses pasados (todos los días) y el
   // mes en curso hasta hoy. El resto de roles sigue en la ventana de gracia.
   const canShowPatientsToggle =
-    !editable || isCurrentSelectedMonth || hasFullEditPermit;
+    !editable || isCurrentSelectedMonth || hasPatientsEditPermit;
 
   const canEditPatientsDay = useCallback(
     (day: number) => {
       if (isPersonalSaludRole) return false;
       if (editable) {
-        if (hasFullEditPermit) return true;
+        if (hasPatientsEditPermit) return true;
         return isCurrentSelectedMonth && day <= todayDay;
       }
       if (isDiligenciadorRole) {
@@ -352,7 +416,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     [
       isPersonalSaludRole,
       editable,
-      hasFullEditPermit,
+      hasPatientsEditPermit,
       isDiligenciadorRole,
       selectedMonthValue,
       currentMonthValue,
