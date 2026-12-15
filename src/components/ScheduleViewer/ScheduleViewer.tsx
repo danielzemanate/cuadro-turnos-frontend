@@ -103,7 +103,10 @@ import {
 import { SiauTypesTable } from "./siau/SiauTypesTable";
 import { SupportStaff } from "./supportStaff/SupportStaff";
 import { getPatientsTraffic } from "../../helpers/PatientsColor";
-import { hasIngenieroAccess } from "../../utils/permissions";
+import {
+  canManageScheduleStaff,
+  hasIngenieroAccess,
+} from "../../utils/permissions";
 import ConfirmDialog from "../Common/confirmDialog/ConfirmDialog";
 import FormScheduleDayInterval from "./forms/FormScheduleDayInterval";
 import {
@@ -198,8 +201,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
 
   const roleIdNum = userData?.roles?.id as number | undefined;
 
-  const isAdminRole =
-    roleIdNum === RolesDatabase.ADMINISTRADOR || hasIngenieroAccess(roleIdNum);
+  const canEditScheduleStaff = canManageScheduleStaff(roleIdNum);
 
   const isSiauRole =
     roleIdNum === RolesDatabase.COORDINADOR_SIAU ||
@@ -1726,7 +1728,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                 {t("scheduleViewer.download").toUpperCase()}
               </DownloadButton>
             )}
-            {editable && isAdminRole && monthData?.id_cuadro_mes && (
+            {editable && canEditScheduleStaff && monthData?.id_cuadro_mes && (
               <SupportStaffButton
                 type="button"
                 onClick={() => setShowSupportStaff((prev) => !prev)}
