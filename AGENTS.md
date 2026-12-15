@@ -170,7 +170,7 @@ Esta es la **fuente de verdad** de paths, roles y componentes del menú.
 | 10 | Gestión de Vacaciones | `/dashboard/gestion-vacaciones` | 6,7,8,11 | `Vacations` con `mode="admin"` |
 | 11 | Avance de cuadros | `/dashboard/avance-cuadros` | 1,3,6,7,8,10,11 (`SCHEDULE_PROGRESS_ROLES`) | `ScheduleProgress` |
 
-Helpers de permisos: `utils/permissions.ts` → `filterModulesByRole`, `hasPermission`, `getModuleByPath`, `hasIngenieroAccess` (Ingeniero **o** Subgerencia administrativa), `SCHEDULE_PROGRESS_ROLES` / `canViewScheduleProgress` (roles 1, 3, 6, 7, 8, 10, 11; módulo Avance de cuadros).
+Helpers de permisos: `utils/permissions.ts` → `filterModulesByRole`, `hasPermission`, `getModuleByPath`, `hasIngenieroAccess` (Ingeniero **o** Subgerencia administrativa), `canManageScheduleStaff` (Coordinador, Administrador, Gerencia o Ingeniero/Subgerencia; botón Editar cuadro de turnos), `SCHEDULE_PROGRESS_ROLES` / `canViewScheduleProgress` (roles 1, 3, 6, 7, 8, 10, 11; módulo Avance de cuadros).
 
 **Subgerencia administrativa (8) = mismos permisos de UI que Ingeniero (11).** Usar `hasIngenieroAccess(roleId)` en checks de componente; no duplicar el `=== INGENIERO` suelto.
 
@@ -408,7 +408,7 @@ Componente monolítico (~1360 líneas) que sirve **vista y edición**:
 - Flags de capacidad (calculados por rol):
   - `canManagePatients`: COORDINADOR (1), DILIGENCIADOR (3) o `hasIngenieroAccess` (11 u 8). En Visualización el diligenciador edita meses pasados y el mes en curso hasta hoy (`canEditPatientsDay`); los demás roles de este flag solo el mes anterior en la ventana de gracia
   - `canManageSiau`: COORDINADOR_SIAU (4), SIAU (5) o `hasIngenieroAccess` — solo en modo viewer
-  - Editar cuadro de turnos (agregar, cambiar y eliminar personal): ADMINISTRADOR (6) o `hasIngenieroAccess`, solo en modo editable
+  - Editar cuadro de turnos (agregar, cambiar y eliminar personal): COORDINADOR (1), ADMINISTRADOR (6), GERENCIA (7) o `hasIngenieroAccess` (8/11), solo en modo editable (`canManageScheduleStaff`)
   - Toggle y tabla SIAU: solo si el tipo de personal seleccionado es **Médico** (`PersonalTypesDatabase.MEDICO` = 1) y el rol del usuario **no** es PERSONAL_SALUD
 - Subcomponentes: `siau/SiauTypesTable.tsx`, `supportStaff/SupportStaff.tsx`
 - Helpers: `helpers/ScheduleHelper.ts` (días, buckets normal/novedades, CSV, orden de periodos), `helpers/PatientsColor.ts` (semáforo de carga)

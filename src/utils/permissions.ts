@@ -5,6 +5,13 @@ export const hasIngenieroAccess = (roleId?: number | null): boolean =>
   roleId === RolesDatabase.INGENIERO ||
   roleId === RolesDatabase.SUBGERENCIA_ADMINISTRATIVA;
 
+/** Roles que pueden agregar, cambiar y eliminar personal del cuadro. */
+export const canManageScheduleStaff = (roleId?: number | null): boolean =>
+  roleId === RolesDatabase.COORDINADOR ||
+  roleId === RolesDatabase.ADMINISTRADOR ||
+  roleId === RolesDatabase.GERENCIA ||
+  hasIngenieroAccess(roleId);
+
 /** Roles del módulo Avance de cuadros (también `canViewScheduleProgress`). */
 export const SCHEDULE_PROGRESS_ROLES: number[] = [
   RolesDatabase.COORDINADOR,
