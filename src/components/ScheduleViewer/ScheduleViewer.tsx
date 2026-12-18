@@ -438,6 +438,18 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
   const [attentionByCell, setAttentionByCell] = useState<
     Record<string, string>
   >({});
+  const [pendingTurnosByCell, setPendingTurnosByCell] = useState<
+    Record<string, boolean>
+  >({});
+  const [pendingNoveltyByCell, setPendingNoveltyByCell] = useState<
+    Record<string, boolean>
+  >({});
+  const [pendingPatientsByCell, setPendingPatientsByCell] = useState<
+    Record<string, boolean>
+  >({});
+  const [pendingSiauByCell, setPendingSiauByCell] = useState<
+    Record<string, boolean>
+  >({});
   const [pendingIntervalEdit, setPendingIntervalEdit] =
     useState<PendingIntervalEdit | null>(null);
   const [intervalForm, setIntervalForm] = useState<IntervalHhMm[]>([
@@ -888,6 +900,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     (idUsuario: number, day: number, newSigla: string) => {
       if (!canEditTurnos) return;
       const key = `${idUsuario}-${day}`;
+      if (pendingTurnosByCell[key]) return;
       const person = findSchedulePerson(idUsuario);
       const dayBuckets = person ? createDayBuckets(person.dias) : {};
       const previousSigla =
@@ -909,8 +922,8 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         editor_user_id: userData.user.id,
       };
 
-      // Solo CE en médico: pedir intervalo exacto antes de guardar
-      if (isMedicoSelected && requiresScheduleInterval(newSigla)) {
+      // CE: pedir el intervalo horario antes de guardar, en cualquier tipo de personal
+      if (requiresScheduleInterval(newSigla)) {
         setIntervalForm([createEmptyInterval(newSigla)]);
         setPendingIntervalEdit({
           cellKey: key,
@@ -927,9 +940,21 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         delete next[key];
         return next;
       });
-      void Promise.resolve(dispatchThunk(editScheduleDay(payload))).then(() => {
-        refetchMonthAfterEdit();
-      });
+      setPendingTurnosByCell((prev) => ({ ...prev, [key]: true }));
+      void Promise.resolve(dispatchThunk(editScheduleDay(payload))).then(
+        (ok) => {
+          setPendingTurnosByCell((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+          });
+          if (ok) {
+            refetchMonthAfterEdit();
+            return;
+          }
+          setAttentionByCell((prev) => ({ ...prev, [key]: previousSigla }));
+        },
+      );
     },
     [
       attentionByCell,
@@ -937,7 +962,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       canEditTurnos,
       dispatchThunk,
       findSchedulePerson,
-      isMedicoSelected,
+      pendingTurnosByCell,
       refetchMonthAfterEdit,
       userData.user.id,
     ],
@@ -954,6 +979,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
 
   const handleConfirmIntervalEdit = useCallback(async () => {
     if (!pendingIntervalEdit) return;
+    if (pendingTurnosByCell[pendingIntervalEdit.cellKey]) return;
     if (!isValidScheduleIntervals(intervalForm)) {
       return;
     }
@@ -961,6 +987,10 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     // Las horas de editar-dia son las calculadas con los intervalos (CE), no el valor fijo del tipo
     const horasCalculadas = roundedIntervalHours(intervalForm);
 
+    setPendingTurnosByCell((prev) => ({
+      ...prev,
+      [pendingIntervalEdit.cellKey]: true,
+    }));
     const ok = await dispatchThunk(
       editScheduleDayWithInterval(
         { ...pendingIntervalEdit.payload, horas: horasCalculadas },
@@ -971,6 +1001,11 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         })),
       ),
     );
+    setPendingTurnosByCell((prev) => {
+      const next = { ...prev };
+      delete next[pendingIntervalEdit.cellKey];
+      return next;
+    });
 
     if (ok) {
       setIntervalHoursByCell((prev) => ({
@@ -981,6 +1016,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         },
       }));
       setPendingIntervalEdit(null);
+      refetchMonthAfterEdit();
     } else {
       setAttentionByCell((prev) => ({
         ...prev,
@@ -988,17 +1024,29 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       }));
       setPendingIntervalEdit(null);
     }
-    if (ok) refetchMonthAfterEdit();
-  }, [dispatchThunk, intervalForm, pendingIntervalEdit, refetchMonthAfterEdit]);
+  }, [
+    dispatchThunk,
+    intervalForm,
+    pendingIntervalEdit,
+    pendingTurnosByCell,
+    refetchMonthAfterEdit,
+  ]);
 
   // ===== NOVEDADES: sigla obligatoria; las horas se digitan (coma y negativos) =====
   const submitNovelty = useCallback(
-    (person: PersonalDeSalud, day: number, sigla: string, horas: number) => {
+    (
+      person: PersonalDeSalud,
+      day: number,
+      sigla: string,
+      horas: number,
+      previous?: { sigla: string; horas: string },
+    ) => {
       if (!canEditNoveltyDay(day)) return;
 
       const selectedType = attentionMapBySigla.get(sigla);
       if (!selectedType) return;
 
+      const key = `${person.id_usuario}-${day}`;
       // La justificación ya no se edita en el cuadro: se reenvía la guardada
       const novedades = createDayBuckets(person.dias)[day]?.novedades || [];
       const justificacion =
@@ -1015,9 +1063,26 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         editor_user_id: userData.user.id,
       };
 
-      void Promise.resolve(dispatchThunk(editScheduleDay(payload))).then(() => {
-        refetchMonthAfterEdit();
-      });
+      setPendingNoveltyByCell((prev) => ({ ...prev, [key]: true }));
+      void Promise.resolve(dispatchThunk(editScheduleDay(payload))).then(
+        (ok) => {
+          setPendingNoveltyByCell((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+          });
+          if (ok) {
+            refetchMonthAfterEdit();
+            return;
+          }
+          if (!previous) return;
+          setNoveltyByCell((prev) => ({ ...prev, [key]: previous.sigla }));
+          setNoveltyHoursByCell((prev) => ({
+            ...prev,
+            [key]: previous.horas,
+          }));
+        },
+      );
     },
     [
       attentionMapBySigla,
@@ -1033,6 +1098,13 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       if (!canEditNoveltyDay(day)) return;
 
       const key = `${person.id_usuario}-${day}`;
+      if (pendingNoveltyByCell[key]) return;
+      const previousSigla =
+        noveltyByCell[key] ??
+        (createDayBuckets(person.dias)[day]?.novedades || [])[0]
+          ?.tipo_atencion ??
+        "";
+      const previousHoras = noveltyHoursByCell[key] ?? "";
       setNoveltyByCell((prev) => ({ ...prev, [key]: newSigla }));
 
       // Sigla obligatoria: si la limpian, solo bloqueamos edición (no enviamos)
@@ -1043,9 +1115,18 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         ...prev,
         [key]: formatSignedDecimal(horas),
       }));
-      submitNovelty(person, day, newSigla, horas);
+      submitNovelty(person, day, newSigla, horas, {
+        sigla: previousSigla,
+        horas: previousHoras,
+      });
     },
-    [canEditNoveltyDay, noveltyHoursByCell, submitNovelty],
+    [
+      canEditNoveltyDay,
+      noveltyByCell,
+      noveltyHoursByCell,
+      pendingNoveltyByCell,
+      submitNovelty,
+    ],
   );
 
   const handleNoveltyHoursChange = useCallback(
@@ -1066,17 +1147,28 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       if (!canEditNoveltyDay(day)) return;
 
       const key = `${person.id_usuario}-${day}`;
+      if (pendingNoveltyByCell[key]) return;
       const sigla = noveltyByCell[key];
       if (!sigla) return;
 
       const horas = parseSignedDecimal(noveltyHoursByCell[key]);
+      const previousHoras = noveltyHoursByCell[key] ?? "";
       setNoveltyHoursByCell((prev) => ({
         ...prev,
         [key]: formatSignedDecimal(horas),
       }));
-      submitNovelty(person, day, sigla, horas);
+      submitNovelty(person, day, sigla, horas, {
+        sigla,
+        horas: previousHoras,
+      });
     },
-    [canEditNoveltyDay, noveltyByCell, noveltyHoursByCell, submitNovelty],
+    [
+      canEditNoveltyDay,
+      noveltyByCell,
+      noveltyHoursByCell,
+      pendingNoveltyByCell,
+      submitNovelty,
+    ],
   );
 
   // Patients handlers
@@ -1093,6 +1185,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     (userId: number, day: number) => {
       if (!canEditPatientsDay(day) || !monthData?.id_cuadro_mes) return;
       const key = `${userId}-${day}`;
+      if (pendingPatientsByCell[key]) return;
       const value = patientsInput[key] || "0";
       const numericValue = parseInt(value, 10);
 
@@ -1108,8 +1201,15 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         total_pacientes: numericValue,
       };
 
-      dispatchThunk(addPatients(payload))
-        .then(() => {
+      const previousValue = getPatientsForPersonDay(userId, day);
+      setPendingPatientsByCell((prev) => ({ ...prev, [key]: true }));
+      void Promise.resolve(dispatchThunk(addPatients(payload))).then((ok) => {
+        setPendingPatientsByCell((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        if (ok) {
           setPatientsDataByKey((prev) => ({
             ...prev,
             [key]: {
@@ -1120,14 +1220,13 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
               total_pacientes: numericValue,
             },
           }));
-        })
-        .catch(() => {
-          const previousValue = getPatientsForPersonDay(userId, day);
-          setPatientsInput((prev) => ({
-            ...prev,
-            [key]: previousValue.toString(),
-          }));
-        });
+          return;
+        }
+        setPatientsInput((prev) => ({
+          ...prev,
+          [key]: previousValue.toString(),
+        }));
+      });
     },
     [
       canEditPatientsDay,
@@ -1135,6 +1234,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       patientsInput,
       dispatchThunk,
       getPatientsForPersonDay,
+      pendingPatientsByCell,
     ],
   );
 
@@ -1182,6 +1282,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
     (tipoId: number, day: number) => {
       if (!monthData?.id_cuadro_mes) return;
       const key = `${tipoId}-${day}`;
+      if (pendingSiauByCell[key]) return;
       const raw = siauInputs[key] ?? "0";
       const numericValue = parseInt(raw, 10);
 
@@ -1198,20 +1299,29 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
         valor: numericValue,
       };
 
-      dispatchThunk(addUnmetDemand(payload))
-        .then(() => {
-          setSiauUnmetByKey((prev) => ({ ...prev, [key]: numericValue }));
-        })
-        .catch(() => {
-          const previous = siauUnmetByKey[key] ?? 0;
+      const previous = siauUnmetByKey[key] ?? 0;
+      setPendingSiauByCell((prev) => ({ ...prev, [key]: true }));
+      void Promise.resolve(dispatchThunk(addUnmetDemand(payload))).then(
+        (ok) => {
+          setPendingSiauByCell((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+          });
+          if (ok) {
+            setSiauUnmetByKey((prev) => ({ ...prev, [key]: numericValue }));
+            return;
+          }
           setSiauInputs((prev) => ({ ...prev, [key]: String(previous) }));
-        });
+        },
+      );
     },
     [
       monthData?.id_cuadro_mes,
       siauInputs,
       siauUnmetByKey,
       dispatchThunk,
+      pendingSiauByCell,
       userData.user.id,
     ],
   );
@@ -1266,6 +1376,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
               Number.isNaN(currentPatients) ? 0 : currentPatients,
             );
             const canEditDay = canManagePatients && canEditPatientsDay(day);
+            const isSaving = Boolean(pendingPatientsByCell[key]);
 
             return (
               <DataCell key={`patients-${person.id_usuario}-${day}`} $center>
@@ -1276,6 +1387,11 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                     pattern="[0-9]*"
                     value={raw}
                     $traffic={traffic}
+                    $pending={isSaving}
+                    disabled={isSaving}
+                    title={
+                      isSaving ? t("scheduleViewer.cellSaving") : undefined
+                    }
                     onChange={(e) =>
                       handlePatientsChange(
                         person.id_usuario,
@@ -1311,6 +1427,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       getPatientsForPersonDay,
       handlePatientsChange,
       handlePatientsBlur,
+      pendingPatientsByCell,
       t,
     ],
   );
@@ -1335,6 +1452,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                 dayBuckets[day]?.normal?.tipo_atencion || "";
               const currentSigla =
                 attentionByCell[cellKey] ?? currentBackendSigla;
+              const isSaving = Boolean(pendingTurnosByCell[cellKey]);
 
               return (
                 <DataCell key={`${person.id_usuario}-${day}`} $center>
@@ -1342,6 +1460,11 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                     attentionTypes && attentionTypes.length > 0 ? (
                       <SelectField
                         value={currentSigla || ""}
+                        $pending={isSaving}
+                        disabled={isSaving}
+                        title={
+                          isSaving ? t("scheduleViewer.cellSaving") : undefined
+                        }
                         onChange={(e) =>
                           handleAttentionChange(
                             person.id_usuario,
@@ -1428,12 +1551,20 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                   const currentNoveltySigla =
                     noveltyByCell[key] ?? backendNoveltySigla;
                   const canEditDay = canEditNoveltyDay(day);
+                  const isSaving = Boolean(pendingNoveltyByCell[key]);
 
                   return (
                     <DataCell key={`sn-${person.id_usuario}-${day}`} $center>
                       {canEditDay ? (
                         <SelectField
                           value={currentNoveltySigla || ""}
+                          $pending={isSaving}
+                          disabled={isSaving}
+                          title={
+                            isSaving
+                              ? t("scheduleViewer.cellSaving")
+                              : undefined
+                          }
                           onChange={(e) =>
                             handleNoveltyTypeChange(person, day, e.target.value)
                           }
@@ -1478,6 +1609,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                     noveltyByCell[key] ?? nov?.tipo_atencion ?? "";
                   const canEditDay = canEditNoveltyDay(day);
                   const canEditCell = canEditDay && !!noveltySigla;
+                  const isSaving = Boolean(pendingNoveltyByCell[key]);
                   const backendHoras =
                     Number(nov?.horas ?? sumNoveltyHours(novedades)) || 0;
 
@@ -1495,8 +1627,14 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
                             type="text"
                             inputMode="decimal"
                             $decimal
+                            $pending={isSaving}
                             value={noveltyHoursByCell[key] ?? ""}
-                            disabled={!canEditCell}
+                            disabled={!canEditCell || isSaving}
+                            title={
+                              isSaving
+                                ? t("scheduleViewer.cellSaving")
+                                : undefined
+                            }
                             placeholder={!canEditCell ? "-" : ""}
                             onChange={(e) =>
                               handleNoveltyHoursChange(
@@ -1544,6 +1682,8 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
       hourTotals.byPerson,
       noveltyByCell,
       noveltyHoursByCell,
+      pendingNoveltyByCell,
+      pendingTurnosByCell,
       renderPatientsRow,
       showNovedades,
       t,
@@ -1906,6 +2046,7 @@ const ScheduleViewer: React.FC<ScheduleViewerProps> = ({
               inputsByKey={siauInputs}
               onChangeCell={handleSiauChange}
               onBlurCell={handleSiauBlur}
+              pendingByKey={pendingSiauByCell}
               ceDoctorsByDay={ceDoctorsByDay}
             />
           </TableSection>

@@ -53,6 +53,7 @@ export const SiauTypesTable: React.FC<{
   canEdit?: boolean;
   valuesByKey?: Record<string, number>; // `${tipoId}-${day}`
   inputsByKey?: Record<string, string>; // `${tipoId}-${day}`
+  pendingByKey?: Record<string, boolean>;
   onChangeCell?: (_tipoId: number, _day: number, _v: string) => void;
   onBlurCell?: (_tipoId: number, _day: number) => void;
   ceDoctorsByDay?: Record<number, number>; // { [day]: count }
@@ -66,6 +67,7 @@ export const SiauTypesTable: React.FC<{
   canEdit = false,
   valuesByKey = {},
   inputsByKey = {},
+  pendingByKey = {},
   onChangeCell,
   onBlurCell,
   ceDoctorsByDay = {},
@@ -195,6 +197,7 @@ export const SiauTypesTable: React.FC<{
                 const key = `${tipo.id}-${d}`;
                 const persisted = valuesByKey[key] ?? 0;
                 const inputVal = inputsByKey[key] ?? String(persisted);
+                const isSaving = Boolean(pendingByKey[key]);
 
                 return (
                   <SiauValueCell key={`siau-${tipo.id}-${d}`} $center>
@@ -203,6 +206,11 @@ export const SiauTypesTable: React.FC<{
                         type="text"
                         size={1}
                         value={inputVal}
+                        $pending={isSaving}
+                        disabled={isSaving}
+                        title={
+                          isSaving ? t("scheduleViewer.cellSaving") : undefined
+                        }
                         onChange={(e) =>
                           onChangeCell?.(tipo.id, d, e.target.value)
                         }

@@ -55,6 +55,7 @@
     "noDataTitle": "Sin datos para este mes",
     "noDataDescription": "No hay un cuadro de turnos registrado para este mes para el personal de {{tipoPersonal}} en el municipio de {{municipio}}.",
     "turnosReadOnlyHint": "Los turnos de este mes están en solo lectura. El mes en curso se puede editar hasta el día 10; después se registran por novedades, salvo un permiso especial vigente.",
+    "cellSaving": "Guardando el cambio…",
     "months": [
       "ENERO",
       "FEBRERO",
@@ -132,6 +133,7 @@
   "alerts": {
     "credentialsError": "Credenciales no validas",
     "genericError": "Error al cargar los datos",
+    "saveFailed": "No se guardó el cambio. Revisa la conexión e inténtalo de nuevo.",
     "offline": "No hay conexión a internet. Revisa tu red e inténtalo de nuevo.",
     "sessionExpired": "Tu sesión se cerró por inactividad.",
     "downloadError": "Error al descargar los datos",

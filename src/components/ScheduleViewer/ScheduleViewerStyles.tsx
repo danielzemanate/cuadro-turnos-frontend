@@ -781,6 +781,7 @@ export const LoadingOverlay = styled.div`
 export const InputField = styled.input<{
   $traffic?: PatientsTraffic;
   $decimal?: boolean;
+  $pending?: boolean;
 }>`
   ${inputBase}
   box-sizing: border-box;
@@ -820,6 +821,14 @@ export const InputField = styled.input<{
   &:focus {
     outline: none;
   }
+
+  ${(props) =>
+    props.$pending
+      ? `
+        opacity: 0.65;
+        cursor: wait;
+      `
+      : ""}
 
   ${media.md} {
     width: 50px;
@@ -862,7 +871,7 @@ export const HintWrapper = styled.span<{ $hint?: string }>`
     `}
 `;
 
-export const SelectField = styled.select`
+export const SelectField = styled.select<{ $pending?: boolean }>`
   ${inputBase}
   width: 50px !important;
   min-width: 50px;
@@ -876,6 +885,14 @@ export const SelectField = styled.select`
     border-color: ${theme.colors.primary};
     box-shadow: 0 0 0 1px rgba(111, 184, 48, 0.3);
   }
+
+  ${(props) =>
+    props.$pending
+      ? `
+        opacity: 0.65;
+        cursor: wait;
+      `
+      : ""}
 
   ${media.md} {
     width: 50px !important;
