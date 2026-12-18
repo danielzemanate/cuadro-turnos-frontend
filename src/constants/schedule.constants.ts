@@ -33,7 +33,7 @@ export const PersonalTypesDatabase = {
   FISIOTERAPIA: 8,
 } as const;
 
-/** Solo CE requiere intervalo horario al editar turno de médico. */
+/** Solo CE requiere intervalo horario al editar el turno. */
 export const INTERVAL_REQUIRED_SIGLAS = ["CE"] as const;
 
 export type IntervalRequiredSigla = (typeof INTERVAL_REQUIRED_SIGLAS)[number];

@@ -1,5 +1,5 @@
 import { t } from "i18next";
-import { isAxiosError } from "axios";
+import { isAxiosError, isCancel } from "axios";
 import { ThunkResult, constants } from "../../types/types";
 import {
   IOptionsResponse,
@@ -28,6 +28,36 @@ import {
 import ScheduleService, {
   resolveCuadroMesId,
 } from "../../services/schedule/scheduleService";
+
+const isRetryableSaveError = (error: unknown): boolean => {
+  if (isCancel(error)) return true;
+  if (!isAxiosError(error)) return false;
+  return !error.response;
+};
+
+const withNetworkRetry = async <T>(request: () => Promise<T>): Promise<T> => {
+  try {
+    return await request();
+  } catch (error) {
+    if (!isRetryableSaveError(error)) throw error;
+    return await request();
+  }
+};
+
+const notifySaveFailed = (
+  dispatch: (
+    _action:
+      | ReturnType<typeof setOpenToast>
+      | ReturnType<typeof setVariantToast>
+      | ReturnType<typeof setMessageToast>,
+  ) => void,
+  error?: unknown,
+) => {
+  dispatch(setOpenToast(true));
+  dispatch(setVariantToast("error"));
+  dispatch(setMessageToast(t("alerts.saveFailed")));
+  if (error) console.log((error as Error)?.message || error);
+};
 
 /**
  * Carga opciones (periodos, tipos de personal, municipios)
@@ -149,34 +179,25 @@ export const fetchAttentionTypes = (
 
 /**
  * Edita un día del cuadro de turnos.
- * Retorna `id_cuadro_dia` de la respuesta (necesario para intervalo CE).
+ * Retorna true solo si el backend confirmó el guardado.
  */
 export const editScheduleDay = (
   data: IDataEditScheduleData,
-  options?: { silent?: boolean },
-): ThunkResult<Promise<number | null>> => {
+): ThunkResult<Promise<boolean>> => {
   return async (dispatch) => {
     dispatch(setLoading(true));
     try {
-      const response = await ScheduleService.getEditScheduleDay(data);
+      const response = await withNetworkRetry(() =>
+        ScheduleService.getEditScheduleDay(data),
+      );
       if (response.status === 200 || response.status === 201) {
-        const idCuadroDia =
-          response.data?.id_cuadro_dia ?? response.data?.id ?? null;
-
-        if (!options?.silent) {
-          dispatch(setOpenToast(true));
-          dispatch(setVariantToast("success"));
-          dispatch(setMessageToast(t("alerts.updateSuccess")));
-        }
-        return typeof idCuadroDia === "number" ? idCuadroDia : null;
+        return true;
       }
-      return null;
+      notifySaveFailed(dispatch);
+      return false;
     } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(setMessageToast(t("alerts.genericError")));
-      console.log(error?.message || error);
-      return null;
+      notifySaveFailed(dispatch, error);
+      return false;
     } finally {
       dispatch(setLoading(false));
     }
@@ -192,19 +213,16 @@ export const editScheduleDayInterval = (
   return async (dispatch) => {
     dispatch(setLoading(true));
     try {
-      const response = await ScheduleService.postEditScheduleDayInterval(data);
+      const response = await withNetworkRetry(() =>
+        ScheduleService.postEditScheduleDayInterval(data),
+      );
       if (response.status === 200 || response.status === 201) {
-        dispatch(setOpenToast(true));
-        dispatch(setVariantToast("success"));
-        dispatch(setMessageToast(t("alerts.updateSuccess")));
         return true;
       }
+      notifySaveFailed(dispatch);
       return false;
     } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(setMessageToast(t("alerts.genericError")));
-      console.log(error?.message || error);
+      notifySaveFailed(dispatch, error);
       return false;
     } finally {
       dispatch(setLoading(false));
@@ -223,8 +241,11 @@ export const editScheduleDayWithInterval = (
   return async (dispatch) => {
     dispatch(setLoading(true));
     try {
-      const dayResponse = await ScheduleService.getEditScheduleDay(dayData);
+      const dayResponse = await withNetworkRetry(() =>
+        ScheduleService.getEditScheduleDay(dayData),
+      );
       if (dayResponse.status !== 200 && dayResponse.status !== 201) {
+        notifySaveFailed(dispatch);
         return false;
       }
 
@@ -238,24 +259,20 @@ export const editScheduleDayWithInterval = (
         return false;
       }
 
-      const intervalResponse =
-        await ScheduleService.postEditScheduleDayInterval({
+      const intervalResponse = await withNetworkRetry(() =>
+        ScheduleService.postEditScheduleDayInterval({
           id_cuadro_dia: idCuadroDia,
           intervalos,
-        });
+        }),
+      );
 
       if (intervalResponse.status === 200 || intervalResponse.status === 201) {
-        dispatch(setOpenToast(true));
-        dispatch(setVariantToast("success"));
-        dispatch(setMessageToast(t("alerts.updateSuccess")));
         return true;
       }
+      notifySaveFailed(dispatch);
       return false;
     } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(setMessageToast(t("alerts.genericError")));
-      console.log(error?.message || error);
+      notifySaveFailed(dispatch, error);
       return false;
     } finally {
       dispatch(setLoading(false));
@@ -295,24 +312,21 @@ export const fetchTotalPatientsByMonth = (
  */
 export const addPatients = (
   data: IDataAddPatient,
-): ThunkResult<Promise<void>> => {
+): ThunkResult<Promise<boolean>> => {
   return async (dispatch) => {
     dispatch(setLoading(true));
     try {
-      const response = await ScheduleService.postAddPatients(data);
+      const response = await withNetworkRetry(() =>
+        ScheduleService.postAddPatients(data),
+      );
       if (response.status === 200) {
-        // Despachar algo si se requiere guardar en el store
-        // dispatch({ type: constants.scheduleAddTotalPatients, payload: response.data });
-
-        dispatch(setOpenToast(true));
-        dispatch(setVariantToast("success"));
-        dispatch(setMessageToast(t("alerts.updateSuccess")));
+        return true;
       }
+      notifySaveFailed(dispatch);
+      return false;
     } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(setMessageToast(t("alerts.genericError")));
-      console.log(error?.message || error);
+      notifySaveFailed(dispatch, error);
+      return false;
     } finally {
       dispatch(setLoading(false));
     }
@@ -377,24 +391,21 @@ export const fetchUnmetDemand = (
  */
 export const addUnmetDemand = (
   data: IDataAddUnmetDemand,
-): ThunkResult<Promise<void>> => {
+): ThunkResult<Promise<boolean>> => {
   return async (dispatch) => {
     dispatch(setLoading(true));
     try {
-      const response = await ScheduleService.postUnmetDemand(data);
+      const response = await withNetworkRetry(() =>
+        ScheduleService.postUnmetDemand(data),
+      );
       if (response.status === 200) {
-        // Despachar algo si se requiere guardar en el store
-        // dispatch({ type: constants.scheduleAddTotalPatients, payload: response.data });
-
-        dispatch(setOpenToast(true));
-        dispatch(setVariantToast("success"));
-        dispatch(setMessageToast(t("alerts.updateSuccess")));
+        return true;
       }
+      notifySaveFailed(dispatch);
+      return false;
     } catch (error) {
-      dispatch(setOpenToast(true));
-      dispatch(setVariantToast("error"));
-      dispatch(setMessageToast(t("alerts.genericError")));
-      console.log(error?.message || error);
+      notifySaveFailed(dispatch, error);
+      return false;
     } finally {
       dispatch(setLoading(false));
     }
